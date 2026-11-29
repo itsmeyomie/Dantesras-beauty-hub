@@ -8,6 +8,7 @@ import { chevronBackOutline, chevronForwardOutline } from 'ionicons/icons';
 import { DataService } from '../core/data.service';
 import { channelLabel, methodLabel } from '../core/models';
 import { NotConfiguredComponent } from '../core/not-configured.component';
+import { ReceiptSheetComponent } from '../core/receipt-sheet.component';
 import { KshPipe, Ui, addDays, dayRange, startOfDay } from '../core/ui';
 
 type Sale = Awaited<ReturnType<DataService['salesBetween']>>[number];
@@ -15,7 +16,7 @@ type Sale = Awaited<ReturnType<DataService['salesBetween']>>[number];
 /** Daily list of every sale with who entered it – for the owner's daily check. */
 @Component({
   selector: 'app-sales',
-  imports: [DatePipe, KshPipe, IonHeader, IonToolbar, IonButtons, IonMenuButton, IonTitle, IonContent, IonButton, IonIcon, NotConfiguredComponent],
+  imports: [DatePipe, KshPipe, IonHeader, IonToolbar, IonButtons, IonMenuButton, IonTitle, IonContent, IonButton, IonIcon, NotConfiguredComponent, ReceiptSheetComponent],
   template: `
     <ion-header><ion-toolbar>
       <ion-buttons slot="start"><ion-menu-button></ion-menu-button></ion-buttons>
@@ -43,7 +44,7 @@ type Sale = Awaited<ReturnType<DataService['salesBetween']>>[number];
                   <td class="small">{{ stylists(s) }}<br /><span class="muted">entered by {{ s.entered?.name ?? '—' }}</span></td>
                   <td class="small">{{ pays(s) }}</td>
                   <td class="num">{{ s.total | ksh }}@if (s.balance > 0) { <br /><span class="maroon small">owes {{ s.balance | ksh }}</span> }</td>
-                  <td class="num">@if (s.status === 'completed') { <ion-button size="small" fill="clear" color="danger" (click)="voidSale(s)">Void</ion-button> }</td>
+                  <td class="num"><ion-button size="small" fill="clear" (click)="receipt.set(s.id)" data-testid="sale-receipt">Receipt</ion-button>@if (s.status === 'completed') { <ion-button size="small" fill="clear" color="danger" (click)="voidSale(s)">Void</ion-button> }</td>
                 </tr>
               } @empty { <tr><td colspan="6" class="empty">No sales on this day.</td></tr> }
             </tbody>
@@ -51,6 +52,7 @@ type Sale = Awaited<ReturnType<DataService['salesBetween']>>[number];
         </div>
         <p class="muted small">Sales are never deleted. Voiding (owner only once login is added) keeps the record, reverses commission and returns products to stock.</p>
       </div>
+      <app-receipt-sheet [saleId]="receipt()" (closed)="receipt.set(null)" />
     </ion-content>
   `,
 })
@@ -59,6 +61,7 @@ export class SalesPage implements ViewWillEnter {
   private ui = inject(Ui);
   readonly day = signal(startOfDay(new Date()));
   readonly sales = signal<Sale[]>([]);
+  readonly receipt = signal<string | null>(null);
   readonly completed = computed(() => this.sales().filter((s) => s.status === 'completed'));
   readonly total = computed(() => this.completed().reduce((a, s) => a + Number(s.total), 0));
   readonly chLabel = channelLabel;

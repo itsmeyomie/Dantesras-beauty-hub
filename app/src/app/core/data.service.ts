@@ -222,6 +222,13 @@ export class DataService {
       this.db.from('staff_payouts').select('*').eq('staff_id', staffId).order('paid_at', { ascending: false }),
     );
   }
+  // ---------- receipts (any staff member) ----------
+  saleReceipt(saleId: string) {
+    return this.rpc<import('./receipt').Receipt>('sale_receipt', { p_sale: saleId });
+  }
+  receiptList(from: string, to: string, term?: string) {
+    return this.rpc<import('./receipt').ReceiptRow[]>('receipt_list', { p_from: from, p_to: to, p_term: term || null });
+  }
   addPayout(p: { staff_id: string; kind: string; amount: number; method: string; note?: string }) {
     return this.run(this.db.from('staff_payouts').insert(p));
   }

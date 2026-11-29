@@ -10,6 +10,7 @@ import { DataService } from '../core/data.service';
 import { PAY_METHODS, Report, channelLabel } from '../core/models';
 import { NotConfiguredComponent } from '../core/not-configured.component';
 import { KshPipe, Ui, addDays, startOfDay, ymd } from '../core/ui';
+import { printScreen } from '../core/export';
 
 type Preset = 'today' | 'yesterday' | 'week' | 'month' | 'last_month' | 'custom';
 const DOW = ['', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -232,6 +233,6 @@ export class ReportsPage implements ViewWillEnter {
     return rows.map((r) => Number(r.total));
   }
   print() {
-    window.print();
+    void printScreen(document.querySelector<HTMLElement>('app-reports .page-wrap'), 'Report').catch((e) => this.ui.error(e));
   }
 }

@@ -63,3 +63,33 @@ export async function pdfReport(title: string, subtitle: string, tables: ReportT
   }
   return doc.output('blob');
 }
+
+/**
+ * Print a part of the screen. In a browser: the browser's print (save as PDF there).
+ * In the Android app (where the browser print does nothing): the phone's printing screen, which can also save a PDF.
+ */
+export async function printScreen(el: HTMLElement | null, name: string) {
+  if (!Capacitor.isNativePlatform() || !el) {
+    window.print();
+    return;
+  }
+  const copy = el.cloneNode(true) as HTMLElement;
+  // charts are drawn on canvases: turn them into pictures so they print
+  const src = el.querySelectorAll('canvas');
+  copy.querySelectorAll('canvas').forEach((c, i) => {
+    const img = document.createElement('img');
+    try { img.src = (src[i] as HTMLCanvasElement).toDataURL('image/png'); } catch { /* leave empty */ }
+    img.style.cssText = 'max-width:100%;height:auto';
+    c.replaceWith(img);
+  });
+  copy.querySelectorAll('ion-button, ion-select, ion-input, ion-searchbar, button').forEach((b) => b.remove());
+  let css = '';
+  for (const sheet of Array.from(document.styleSheets)) {
+    try { css += Array.from(sheet.cssRules).map((r) => r.cssText).join('\n'); } catch { /* other site */ }
+  }
+  const html = `<!doctype html><html><head><meta charset="utf-8"><title>${name}</title><style>${css}
+    body { background: #fff; padding: 12px; font-family: Arial, sans-serif; } .page-wrap { max-width: none; }</style></head>
+    <body><h2 style="margin:0 0 8px">Dantesras Beauty Hub – ${name}</h2>${copy.outerHTML}</body></html>`;
+  const { nativePrint } = await import('./receipt');
+  await nativePrint(html, name);
+}

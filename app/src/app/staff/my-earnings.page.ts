@@ -1,10 +1,10 @@
-import { DatePipe } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { IonContent, ViewWillEnter } from '@ionic/angular';
 import { DataService } from '../core/data.service';
 import { StaffAuthService } from '../core/staff-auth.service';
 import { KshPipe, Ui, addDays, startOfDay, ymd } from '../core/ui';
 import { StaffHeaderComponent } from './staff-header.component';
+import { PayBreakdownComponent } from '../core/pay-breakdown.component';
 
 type Range = 'today' | 'week' | 'month';
 type Earning = Awaited<ReturnType<DataService['staffEarnings']>>[number];
@@ -14,7 +14,7 @@ type Payout = Awaited<ReturnType<DataService['staffPayouts']>>[number];
 @Component({
   selector: 'app-my-earnings',
   host: { class: 'portal' },
-  imports: [DatePipe, KshPipe, IonContent, StaffHeaderComponent],
+  imports: [KshPipe, IonContent, StaffHeaderComponent, PayBreakdownComponent],
   template: `
     <ion-content>
       <div class="p-wrap">
@@ -48,12 +48,8 @@ type Payout = Awaited<ReturnType<DataService['staffPayouts']>>[number];
           <div class="p-list-line"><span>Paid to you {{ rangeLabel() }}</span><b>− {{ paidOut() | ksh }}</b></div>
           <div class="p-list-line total"><span>Still to be paid (all time)</span><span style="color:var(--p-maroon)">{{ unpaid() | ksh }}</span></div>
         </div>
-        <div class="p-h2">Payouts</div>
-        @for (p of payouts().slice(0, 6); track p.id) {
-          <div class="p-card p-row"><div class="p-spacer"><b>{{ p.kind === 'advance' ? 'Advance' : p.kind === 'bonus' ? 'Bonus' : 'Payout' }}</b>
-            <div class="p-muted p-small">{{ p.paid_at | date: 'EEE d MMM' }} · {{ p.method }}{{ p.note ? ' · ' + p.note : '' }}</div></div>
-            <b>{{ p.amount | ksh }}</b></div>
-        } @empty { <div class="p-empty">No payouts yet.</div> }
+        <div class="p-h2">How my pay adds up</div>
+        @if (myId(); as id) { <app-pay-breakdown [staffId]="id" [self]="true" [live]="true" (changed)="load()" /> }
       </div>
     </ion-content>
   `,
@@ -63,6 +59,7 @@ export class MyEarningsPage implements ViewWillEnter {
   private auth = inject(StaffAuthService);
   private ui = inject(Ui);
   readonly range = signal<Range>('week');
+  readonly myId = computed(() => this.auth.me()?.id ?? null);
   readonly rows = signal<Earning[]>([]);
   readonly last7 = signal<Earning[]>([]);
   readonly payouts = signal<Payout[]>([]);

@@ -13,8 +13,8 @@ export interface StaffMe {
   areas?: string[];
 }
 /** Screens everyone signed in can open. */
-/** every staff member: Expenses shows each person only their own (the owner sees all) */
-const ALWAYS = ['me', 'more', 'expenses'];
+/** every staff member: Expenses shows each person only their own (the owner sees all); Receipts for any sale */
+const ALWAYS = ['me', 'more', 'expenses', 'receipts'];
 /** Screens only the owner can open. */
 const OWNER_ONLY = ['settings', 'staff-requests', 'roles'];
 

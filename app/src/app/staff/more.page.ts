@@ -29,6 +29,7 @@ export const MODULES: Module[] = [
   { title: 'Online', sub: 'requests', url: '/bookings', icon: 'mail-outline', area: 'desk', group: 'Salon', query: { tab: 'requests' } },
   { title: 'Checkout', sub: 'quick sale', url: '/checkout', icon: 'cash-outline', area: 'checkout', group: 'Salon' },
   { title: 'Sales', sub: 'void, history', url: '/sales', icon: 'receipt-outline', area: 'sales', group: 'Salon' },
+  { title: 'Receipts', sub: 'PDF, WhatsApp, print', url: '/receipts', icon: 'receipt-outline', area: 'receipts', group: 'Salon' },
   { title: 'Clients', sub: '& history', url: '/clients', icon: 'people-outline', area: 'clients', group: 'Salon' },
   { title: 'Debts', sub: 'who owes', url: '/debts', icon: 'wallet-outline', area: 'debts', group: 'Salon' },
   { title: 'Bought outside', sub: 'pay shops', url: '/outside', icon: 'bag-handle-outline', area: 'outside', group: 'Salon' },

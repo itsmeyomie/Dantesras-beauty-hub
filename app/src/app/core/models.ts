@@ -88,6 +88,7 @@ export interface Debt {
 export interface StaffBalance {
   staff_id: string; name: string; active: boolean; payout_schedule: string; basic_salary: number;
   commission_total: number; transport_total: number; paid_out: number; unpaid: number;
+  adjustments_total?: number; earned_total?: number;
 }
 export interface PaymentInput { method: PayMethod; amount: number | null; mpesa_ref?: string; mpesa_time?: string; }
 

@@ -1,4 +1,3 @@
-import { DatePipe } from '@angular/common';
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import {
@@ -8,15 +7,16 @@ import {
 import { addIcons } from 'ionicons';
 import { addOutline } from 'ionicons/icons';
 import { DataService } from '../core/data.service';
-import { PAY_METHODS, Staff, StaffBalance, methodLabel } from '../core/models';
+import { Staff, StaffBalance } from '../core/models';
 import { NotConfiguredComponent } from '../core/not-configured.component';
+import { PayBreakdownComponent } from '../core/pay-breakdown.component';
 import { KshPipe, Ui, addDays, startOfDay } from '../core/ui';
 
 type Period = 'today' | 'week' | 'biweek' | 'month';
 
 @Component({
   selector: 'app-staff',
-  imports: [FormsModule, DatePipe, KshPipe, IonHeader, IonToolbar, IonButtons, IonMenuButton, IonTitle, IonContent, IonButton, IonIcon, IonModal, IonItem, IonInput, IonSelect, IonSelectOption, IonToggle, IonSegment, IonSegmentButton, IonLabel, NotConfiguredComponent],
+  imports: [FormsModule, KshPipe, IonHeader, IonToolbar, IonButtons, IonMenuButton, IonTitle, IonContent, IonButton, IonIcon, IonModal, IonItem, IonInput, IonSelect, IonSelectOption, IonToggle, IonSegment, IonSegmentButton, IonLabel, NotConfiguredComponent, PayBreakdownComponent],
   template: `
     <ion-header><ion-toolbar>
       <ion-buttons slot="start"><ion-menu-button></ion-menu-button></ion-buttons>
@@ -26,7 +26,7 @@ type Period = 'today' | 'week' | 'biweek' | 'month';
     <ion-content>
       <div class="page-wrap">
         <app-not-configured />
-        <p class="muted small">Commission is worked out automatically at checkout (on the price after discount, split on joint work). Transport fees go to the stylists who travelled.</p>
+        <p class="muted small">Pay is worked out at checkout from each service's amounts (KSh). Tap a person to see every job, pay any amount, or (owner) change what someone gets.</p>
         <div class="card team-list" data-testid="team-list">
           @if (!balances().length) { <div class="empty">No staff yet.</div> }
           @for (b of balances(); track b.staff_id) {
@@ -98,36 +98,8 @@ type Period = 'today' | 'week' | 'biweek' | 'month';
               <div class="card stat"><div class="label">Jobs</div><div class="value">{{ jobs() }}</div></div>
               <div class="card stat"><div class="label">Unpaid (all time)</div><div class="value maroon">{{ selected()?.unpaid | ksh }}</div></div>
             </div>
-            <div class="section-title">Record payout / advance</div>
-            <div class="row">
-              <ion-item lines="none" class="field" style="flex:1 1 120px">
-                <ion-select label="Type" labelPlacement="stacked" interface="popover" [(ngModel)]="payout.kind">
-                  <ion-select-option value="payout">Payout</ion-select-option>
-                  <ion-select-option value="advance">Advance</ion-select-option>
-                  <ion-select-option value="bonus">Bonus (record only)</ion-select-option>
-                </ion-select>
-              </ion-item>
-              <ion-item lines="none" class="field" style="flex:1 1 120px"><ion-input label="Amount" labelPlacement="stacked" type="number" [(ngModel)]="payout.amount"></ion-input></ion-item>
-              <ion-item lines="none" class="field" style="flex:1 1 140px">
-                <ion-select label="Method" labelPlacement="stacked" interface="popover" [(ngModel)]="payout.method">
-                  @for (m of methods; track m.value) { <ion-select-option [value]="m.value">{{ m.label }}</ion-select-option> }
-                </ion-select>
-              </ion-item>
-              <ion-button (click)="recordPayout()">Save</ion-button>
-            </div>
-            <div class="section-title">Earnings</div>
-            <table class="t"><tbody>
-              @for (e of earnings(); track e.id) {
-                <tr><td>{{ e.created_at | date: 'd MMM, HH:mm' }}</td><td>{{ e.sales.clients?.name ?? e.sales.guest_name ?? 'Guest' }}</td>
-                  <td>{{ e.kind }}</td><td class="num">{{ e.amount | ksh }}</td></tr>
-              } @empty { <tr><td class="muted">No earnings in this period.</td></tr> }
-            </tbody></table>
-            <div class="section-title">Payouts</div>
-            <table class="t"><tbody>
-              @for (p of payouts(); track p.id) {
-                <tr><td>{{ p.paid_at | date: 'd MMM y' }}</td><td>{{ p.kind }}</td><td>{{ label(p.method) }}</td><td class="num">{{ p.amount | ksh }}</td></tr>
-              } @empty { <tr><td class="muted">No payouts yet.</td></tr> }
-            </tbody></table>
+            <div class="section-title">Pay, jobs and payments</div>
+            <app-pay-breakdown [staffId]="selected()!.staff_id" [name]="selected()!.name" [canPay]="true" [canAdjust]="data.owner()" (changed)="refreshSelected()" />
           </ion-content>
         </ng-template>
       </ion-modal>
@@ -154,10 +126,7 @@ export class StaffPage implements ViewWillEnter {
   readonly selected = signal<StaffBalance | null>(null);
   readonly earnings = signal<Awaited<ReturnType<DataService['staffEarnings']>>>([]);
   readonly payouts = signal<Awaited<ReturnType<DataService['staffPayouts']>>>([]);
-  readonly methods = PAY_METHODS;
-  readonly label = methodLabel;
   period: Period = 'week';
-  payout = { kind: 'payout', amount: null as number | null, method: 'cash' };
 
   constructor() {
     addIcons({ addOutline });
@@ -217,18 +186,11 @@ export class StaffPage implements ViewWillEnter {
   jobs() {
     return new Set(this.earnings().map((e) => e.sales.sold_at)).size;
   }
-  async recordPayout() {
-    const s = this.selected();
-    if (!s || !this.payout.amount || this.payout.amount <= 0) return this.ui.toast('Enter an amount', 'danger');
-    try {
-      await this.data.addPayout({ staff_id: s.staff_id, kind: this.payout.kind, amount: Number(this.payout.amount), method: this.payout.method });
-      this.ui.toast('Saved');
-      this.payout = { kind: 'payout', amount: null, method: 'cash' };
-      await this.load();
-      this.selected.set(this.balances().find((b) => b.staff_id === s.staff_id) ?? null);
-      this.loadEarnings();
-    } catch (e) {
-      this.ui.error(e);
-    }
+  async refreshSelected() {
+    const id = this.selected()?.staff_id;
+    await this.load();
+    const b = this.balances().find((x) => x.staff_id === id);
+    if (b) this.selected.set(b);
+    this.loadEarnings();
   }
 }
