@@ -9,6 +9,7 @@ import { Ui } from './core/ui';
 import { MODULES } from './staff/more.page';
 import { APP_AUTH_CALLBACK, GOOGLE_FOR_KEY } from './portal/portal.service';
 import { AppControlService } from './core/app-control.service';
+import { LiveUpdateService } from './core/live-update.service';
 
 interface Tab { label: string; url: string; icon: string; query?: Record<string, string>; area?: string; }
 
@@ -95,6 +96,10 @@ const AREA_OF: Record<string, string> = {
           </div>
         </div>
       }
+      @if (live.waiting() && !liveHidden()) {
+        <div class="app-banner" data-testid="live-update"><span>A new version of the app is ready.</span>
+          <button class="go" (click)="live.restartNow()" data-testid="live-restart">Restart now</button><button (click)="liveHidden.set(true)" aria-label="Later">×</button></div>
+      }
       @if (bannerText(); as t) {
         <div class="app-banner" data-testid="app-banner"><span>{{ t }}</span><button (click)="ctl.bannerHidden.set(true)" aria-label="Hide">×</button></div>
       }
@@ -135,6 +140,7 @@ const AREA_OF: Record<string, string> = {
     .app-banner { position: fixed; top: 0; left: 0; right: 0; z-index: 20000; display: flex; gap: 10px; align-items: center; justify-content: center;
       padding: calc(env(safe-area-inset-top) + 6px) 12px 6px; background: #161214; color: #f1d27a; font: 500 .82rem 'Inter', sans-serif; }
     .app-banner button { background: none; border: 0; color: #f1d27a; font-size: 1.2rem; line-height: 1; cursor: pointer; }
+    .app-banner button.go { font-size: .85rem; font-weight: 700; background: #f1d27a; color: #4a0f1b; border-radius: 999px; padding: 5px 12px; }
     .dev-strip { position: fixed; bottom: 0; left: 0; right: 0; z-index: 20001; background: #9b1c1c; color: #fff; text-align: center;
       padding: 6px 10px calc(env(safe-area-inset-bottom) + 6px); font: 600 .78rem 'Inter', sans-serif; text-decoration: none; }
   `,
@@ -163,6 +169,8 @@ export class AppComponent implements OnInit {
     return [...base, last?.url === '/me' ? last : { label: 'More', url: '/more', icon: 'apps-outline' }];
   });
   readonly ctl = inject(AppControlService);
+  readonly live = inject(LiveUpdateService);
+  readonly liveHidden = signal(false);
   readonly apkUrl = 'https://itsmeyomie.github.io/Dantesras-beauty-hub/download/Dantesras.apk';
   /** Full-screen notice from the developer: paused, maintenance or "update the app". The developer is never blocked. */
   readonly blocker = computed(() => {
@@ -187,6 +195,7 @@ export class AppComponent implements OnInit {
     addIcons({ barChartOutline, schoolOutline, speedometerOutline, calendarOutline, cashOutline, peopleOutline, appsOutline, storefrontOutline, sunnyOutline, walletOutline, personOutline, sparklesOutline, logOutOutline });
     window.addEventListener('resize', () => this.wide.set(window.innerWidth >= 992));
     this.ctl.start(); // before the first page opens
+    void this.live.start(); // Android: confirm these screens work, then look for newer ones
   }
 
   async ngOnInit() {

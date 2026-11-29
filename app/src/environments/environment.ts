@@ -10,4 +10,6 @@ export const environment = {
   /** true = client sign-in codes are shown on screen and "Google" is simulated (test mode).
    *  false = real email codes and Google through Supabase Auth (set up the free accounts first – docs/free-setup.md). */
   simulateSignIn: true,
+  /** TEST app on a phone: live updates from this computer (node device-tests/live-server.mjs, adb reverse tcp:54330). */
+  liveUpdateUrl: 'http://localhost:54330/live',
 };

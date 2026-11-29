@@ -5,6 +5,8 @@ import { IonContent, IonIcon, ViewWillEnter } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import { logOutOutline } from 'ionicons/icons';
 import { StaffAuthService, resizePhoto } from '../core/staff-auth.service';
+import { AppControlService } from '../core/app-control.service';
+import { LiveUpdateService } from '../core/live-update.service';
 import { Ui } from '../core/ui';
 import { StaffHeaderComponent } from './staff-header.component';
 
@@ -34,12 +36,15 @@ import { StaffHeaderComponent } from './staff-header.component';
         @if (error()) { <div class="p-error">{{ error() }}</div> }
         <button class="p-btn block" (click)="save()" [disabled]="busy()" data-testid="me-save">Save</button>
         <button class="p-btn block ghost" style="margin-top:10px" (click)="signOut()" data-testid="me-signout"><ion-icon name="log-out-outline"></ion-icon>Sign out</button>
+        <p class="p-muted p-small" style="text-align:center;margin-top:14px" data-testid="me-version">App {{ ctl.version() }} · screens {{ live.build }}</p>
       </div>
     </ion-content>
   `,
 })
 export class MePage implements ViewWillEnter {
   readonly auth = inject(StaffAuthService);
+  readonly ctl = inject(AppControlService);
+  readonly live = inject(LiveUpdateService);
   private ui = inject(Ui);
   private router = inject(Router);
   readonly busy = signal(false);
