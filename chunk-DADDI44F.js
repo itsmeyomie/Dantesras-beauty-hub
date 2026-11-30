@@ -1,0 +1,1 @@
+import{S as $}from"./main-LFZXDJSX.js";var o=$(`LiveUpdate`,{web:()=>import(`./chunk-Bionp0pO.js`).then(t=>new t.LiveUpdateWeb)});export{o as LiveUpdate};

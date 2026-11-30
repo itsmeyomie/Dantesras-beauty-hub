@@ -1,8 +1,8 @@
 {
-  "id": "202611301736",
-  "url": "bundle-202611301736.zip",
-  "checksum": "5ffe5805d3a930e775a3f46ff4833b186a6f4b0795bfacd16ab292bffd460797",
+  "id": "202611301845",
+  "url": "bundle-202611301845.zip",
+  "checksum": "cacd31553ca56b4a8e9346a5c6c692c54657df6f29acd38c7984e702256b863b",
   "minVersionCode": 20,
-  "note": "School: course progress and daily attendance",
-  "published": "2026-11-30T17:37:14.377Z"
+  "note": "School: Attendance tab (day, summary, student lists, dropped out)",
+  "published": "2026-11-30T18:46:13.545Z"
 }

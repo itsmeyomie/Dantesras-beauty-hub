@@ -1,0 +1,1 @@
+import{S as $}from"./main-LFZXDJSX.js";var t=$(`Browser`,{web:()=>import(`./chunk-gxaX2jDe.js`).then(e=>new e.BrowserWeb)});export{t as Browser};

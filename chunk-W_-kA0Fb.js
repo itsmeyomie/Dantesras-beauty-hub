@@ -1,0 +1,1 @@
+import{S as $}from"./main-LFZXDJSX.js";var t=$(`Share`,{web:()=>import(`./chunk-DWzb-KiB.js`).then(r=>new r.ShareWeb)});export{t as Share};

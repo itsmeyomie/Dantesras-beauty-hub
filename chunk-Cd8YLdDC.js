@@ -1,1 +1,0 @@
-import{S as $}from"./main-DOVGSD77.js";var o=$(`LiveUpdate`,{web:()=>import(`./chunk-BBs0BFZV.js`).then(t=>new t.LiveUpdateWeb)});export{o as LiveUpdate};
