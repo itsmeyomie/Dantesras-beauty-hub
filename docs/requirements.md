@@ -206,6 +206,10 @@ The salon and the school share **one location** (Karuguru Junction, Kamakis), so
 - **SC-08 Practicals:** link salon jobs done by students (BK-07) to the student's practical record.
 - **SC-09 Tutors:** any staff member can be assigned as a tutor.
 - **SC-10 Online school booking (added 22 Nov 2026):** students (and prospective students) use the same client app, signing in with phone, email or WhatsApp (BK-16), to **book the school**: choose a course and intake and submit a request. The school **confirms or declines**; on confirmation the student record and fee plan (SC-02, SC-03) are created. Enrolled students see their fee balance and pay by M-Pesa prompt. Booking class/practical slots is not included yet (to be confirmed).
+- **SC-11 Booking several courses with a booking fee (added 30 Nov 2026):** in the client app a person can book **one or more courses in one booking** (e.g. Hairdressing + Nails + Make-up). To hold the places they pay **one month's fee for each course** by M-Pesa (a monthly course: the monthly fee; a whole-course fee: split by months with 4 weeks = 1 month, rounded to the nearest 100 – Nails 8,000, Make-up 10,300; the owner can type another amount on the course). They then see **"Booked successfully"** with a booking number (SB-0001) and follow it under My bookings. The booking fee is the **first payment toward each course**.
+- **SC-12 Non-refundable, but never lost:** the booking fee is not refunded. If the owner declines or the person cancels, the money stays as credit and **counts toward their next booking** – they only top up the difference.
+- **SC-13 Owner only:** only the owner sees school bookings and accepts or declines them. On accepting, the owner can give a **discount per course** (KSh or %) and picks the **teacher** for each course from the stylists/tutors (stylists teach students while they work on real clients).
+- **SC-14 Teachers and balances:** each teacher sees **My students** (name, course, start date, phone). Every payment the school records updates the student's **fee balance** in the client app, and the student gets a notification with the new balance.
 
 ---
 

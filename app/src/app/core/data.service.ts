@@ -3,7 +3,7 @@ import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import { environment } from '../../environments/environment';
 import {
   Booking, BookingService, BookingStatus, Category, Client, Course, Debt, OutsideBuy, PaymentInput, Product, Report,
-  Service, Staff, StaffBalance, StaffRoleDef, Student, Variant,
+  SchoolBooking, Service, Staff, StaffBalance, StaffRoleDef, Student, Variant,
 } from './models';
 
 /** Adds the staff sign-in token (saved by StaffAuthService) to every database request. */
@@ -502,7 +502,7 @@ export class DataService {
     return this.run<Student[]>(this.db.from('v_student_balances').select('*').order('name'));
   }
   saveStudent(s: Partial<Student>) {
-    const { course_name: _c, paid: _p, balance: _b, ...row } = s;
+    const { course_name: _c, paid: _p, balance: _b, teacher_name: _t, ...row } = s;
     return this.run(s.id ? this.db.from('students').update(row).eq('id', s.id) : this.db.from('students').insert(row));
   }
   studentPayments(studentId: string) {
@@ -526,6 +526,24 @@ export class DataService {
   }
   acceptApplication(id: string, start?: string, totalFee?: number) {
     return this.run<string>(this.db.rpc('accept_application', { p_id: id, p_start: start ?? null, p_total_fee: totalFee ?? null }));
+  }
+  /** School bookings from the client app (owner only): open ones, or the ones answered lately. */
+  schoolBookings(open = true) {
+    return this.rpc<SchoolBooking[]>('school_bookings_list', { p_open: open });
+  }
+  /** Stylists and tutors who can teach students. */
+  schoolTeachers() {
+    return this.rpc<{ id: string; name: string }[]>('school_teachers', {});
+  }
+  acceptSchoolBooking(id: string, p: { start_date?: string | null; note?: string | null; items: { id: string; discount: number; teacher_id: string | null }[] }) {
+    return this.rpc<SchoolBooking>('school_booking_accept', { p_id: id, p });
+  }
+  declineSchoolBooking(id: string, reason: string) {
+    return this.rpc<void>('school_booking_decline', { p_id: id, p_reason: reason });
+  }
+  /** The signed-in teacher's students. */
+  myStudents() {
+    return this.rpc<{ id: string; name: string; phone: string | null; course: string; start_date: string; status: string }[]>('my_students', {});
   }
   declineApplication(id: string, reason: string) {
     return this.run(this.db.rpc('decline_application', { p_id: id, p_reason: reason }));

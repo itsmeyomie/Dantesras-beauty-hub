@@ -14,7 +14,7 @@ export interface StaffMe {
 }
 /** Screens everyone signed in can open. */
 /** every staff member: Expenses shows each person only their own (the owner sees all); Receipts for any sale */
-const ALWAYS = ['me', 'more', 'expenses', 'receipts'];
+const ALWAYS = ['me', 'more', 'expenses', 'receipts', 'my-students'];
 /** Screens only the owner can open. */
 const OWNER_ONLY = ['settings', 'staff-requests', 'roles'];
 

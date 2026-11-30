@@ -130,7 +130,7 @@ export class StaffHomePage implements ViewWillEnter {
     const out: Need[] = [];
     if (this.owner() && this.staffRequests()) out.push({ text: `${this.staffRequests()} staff account request${this.staffRequests() === 1 ? '' : 's'}`, url: '/staff-requests', action: 'Approve', strong: true });
     if (this.requests()) out.push({ text: `${this.requests()} online booking request${this.requests() === 1 ? '' : 's'} to answer`, url: '/bookings', query: { tab: 'requests' }, action: 'Open', strong: true });
-    if (this.applications()) out.push({ text: `${this.applications()} school application${this.applications() === 1 ? '' : 's'} waiting`, url: '/school', query: { tab: 'applications' }, action: 'Open' });
+    if (this.applications()) out.push({ text: `${this.applications()} school booking${this.applications() === 1 ? '' : 's'} waiting`, url: '/school', query: { tab: this.data.owner() ? 'bookings' : 'applications' }, action: 'Open' });
     const late = Number(this.data.setting('late_minutes', 20));
     const lateOnes = this.active().filter((b) => b.scheduled_at && ['pending', 'booked'].includes(b.status) && Date.now() > new Date(b.scheduled_at).getTime() + late * 60000);
     if (lateOnes.length) out.push({ text: `${lateOnes.length} client${lateOnes.length === 1 ? '' : 's'} over ${late} min late`, url: '/bookings', action: 'Reschedule' });
@@ -176,7 +176,9 @@ export class StaffHomePage implements ViewWillEnter {
       ]);
       this.t.set(t); this.y.set(y); this.wk.set(w); this.active.set(a); this.debts.set(d);
       this.requests.set(rq.length);
-      this.applications.set(ap.length);
+      // owner: paid school bookings waiting to be accepted count too
+      const held = this.data.owner() ? (await this.data.schoolBookings(true).catch(() => [])).filter((b) => b.status === 'held').length : 0;
+      this.applications.set(ap.length + held);
       if (this.owner()) this.staffRequests.set((await this.auth.requests()).filter((s) => s.account_status === 'pending').length);
     } catch (e) {
       this.ui.error(e);

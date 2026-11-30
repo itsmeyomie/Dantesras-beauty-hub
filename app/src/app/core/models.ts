@@ -75,11 +75,26 @@ export interface Booking {
 export interface Course {
   id: string; name: string; fee: number; fee_type: 'total' | 'monthly';
   duration_value: number; duration_unit: 'weeks' | 'months'; active: boolean;
+  /** one month's fee to hold a place; empty = worked out from the fee */
+  booking_fee?: number | null;
 }
 export interface Student {
   id: string; name: string; phone: string | null; guardian_name: string | null; guardian_phone: string | null;
   course_id: string; course_name?: string; start_date: string; status: 'active' | 'completed' | 'dropped';
   total_fee: number; paid?: number; balance?: number; notes: string | null;
+  teacher_id?: string | null; teacher_name?: string | null; discount?: number; booking_credit?: number;
+}
+export interface SchoolBookingItem {
+  id: string; course_id: string; course: string; booking_fee: number; course_total: number;
+  student_id: string | null; discount: number | null; total_fee: number | null; teacher: string | null;
+}
+export interface SchoolBooking {
+  id: string; booking_no: string; status: 'awaiting_fee' | 'held' | 'accepted' | 'declined' | 'cancelled'; name: string;
+  phone?: string | null; email?: string | null; guardian_name: string | null; guardian_phone?: string | null;
+  preferred_start: string | null; notes: string | null; response_note: string | null;
+  fee_total: number; credit_used: number; paid: number; due: number;
+  created_at: string; held_at: string | null; answered_at: string | null;
+  items: SchoolBookingItem[];
 }
 export interface Debt {
   sale_id: string; sold_at: string; total: number; paid: number; balance: number;

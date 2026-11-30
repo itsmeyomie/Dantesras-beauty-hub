@@ -31,7 +31,7 @@ import { KshPipe, Ui, addDays, dayRange, startOfDay, ymd } from '../core/ui';
         @if (requests() || applications()) {
           <div class="inbox" data-testid="inbox">
             @if (requests()) { <a routerLink="/bookings" [queryParams]="{ tab: 'requests' }"><strong>{{ requests() }}</strong> online booking request{{ requests() === 1 ? '' : 's' }} to answer</a> }
-            @if (applications()) { <a routerLink="/school" [queryParams]="{ tab: 'applications' }"><strong>{{ applications() }}</strong> school application{{ applications() === 1 ? '' : 's' }} waiting</a> }
+            @if (applications()) { <a routerLink="/school" [queryParams]="{ tab: data.owner() ? 'bookings' : 'applications' }"><strong>{{ applications() }}</strong> school booking{{ applications() === 1 ? '' : 's' }} waiting</a> }
           </div>
         }
         @if (t(); as r) {
@@ -114,7 +114,7 @@ import { KshPipe, Ui, addDays, dayRange, startOfDay, ymd } from '../core/ui';
   `,
 })
 export class DashboardPage implements ViewWillEnter {
-  private data = inject(DataService);
+  readonly data = inject(DataService);
   private ui = inject(Ui);
   readonly today = new Date();
   readonly methods = PAY_METHODS;
@@ -185,7 +185,9 @@ export class DashboardPage implements ViewWillEnter {
         this.data.courseApplications(),
       ]);
       this.requests.set(rq.length);
-      this.applications.set(ap.length);
+      // owner: paid school bookings waiting to be accepted count too
+      const held = this.data.owner() ? (await this.data.schoolBookings(true).catch(() => [])).filter((b) => b.status === 'held').length : 0;
+      this.applications.set(ap.length + held);
       this.t.set(t);
       this.y.set(y);
       this.week.set(w);

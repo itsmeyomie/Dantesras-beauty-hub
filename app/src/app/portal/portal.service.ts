@@ -14,7 +14,7 @@ export const GOOGLE_FOR_KEY = 'dbh.google.for';
 export interface PVariant { id: string; name: string; price: number; }
 export interface PService { id: string; name: string; price: number; price_type: 'fixed' | 'range' | 'from'; max_price: number | null; variants: PVariant[]; }
 export interface PCategory { id: string; name: string; client_type: 'kids' | 'adult' | 'any'; services: PService[]; }
-export interface PCourse { id: string; name: string; fee: number; fee_type: 'total' | 'monthly'; duration_value: number; duration_unit: 'weeks' | 'months'; }
+export interface PCourse { id: string; name: string; fee: number; fee_type: 'total' | 'monthly'; duration_value: number; duration_unit: 'weeks' | 'months'; booking_fee?: number; }
 export interface Catalog {
   categories: PCategory[];
   stylists: { id: string; name: string; photo?: string | null; specialty?: string | null }[];
@@ -37,9 +37,25 @@ export interface MyBooking {
   response_note: string | null; online: boolean; services: { name: string; price: number }[]; stylists: string[];
   total: number; paid: number;
 }
+export interface SchoolBookingItem {
+  id: string; course_id: string; course: string; booking_fee: number; course_total: number;
+  student_id: string | null; discount: number | null; total_fee: number | null; teacher: string | null;
+}
+export type SchoolBookingStatus = 'awaiting_fee' | 'held' | 'accepted' | 'declined' | 'cancelled';
+export interface SchoolBooking {
+  id: string; booking_no: string; status: SchoolBookingStatus; name: string;
+  phone?: string | null; email?: string | null; guardian_name: string | null; guardian_phone?: string | null;
+  preferred_start: string | null; notes: string | null; response_note: string | null;
+  fee_total: number; credit_used: number; paid: number; due: number;
+  created_at: string; held_at: string | null; answered_at: string | null;
+  items: SchoolBookingItem[];
+}
 export interface SchoolInfo {
+  credit: number;
+  bookings: SchoolBooking[];
   applications: { id: string; course: string; name: string; status: string; preferred_start: string | null; response_note: string | null; created_at: string; total: number }[];
-  enrolments: { id: string; name: string; course: string; start_date: string; status: string; total_fee: number; paid: number; balance: number; phone: string | null }[];
+  enrolments: { id: string; name: string; course: string; start_date: string; status: string; total_fee: number; discount: number; booking_credit: number;
+    paid: number; balance: number; phone: string | null; teacher: string | null }[];
 }
 export interface Slot { time: string; free: boolean; }
 
@@ -238,6 +254,21 @@ export class PortalService {
   withdraw(id: string) {
     return this.authed<void>('portal_withdraw_application', { p_id: id });
   }
+  /** book one or more courses; pay `due` to hold the places */
+  bookSchool(p: Record<string, unknown>) {
+    return this.authed<SchoolBooking>('portal_school_book', { p });
+  }
+  cancelSchoolBooking(id: string) {
+    return this.authed<void>('portal_school_cancel', { p_id: id });
+  }
+}
+
+/** one month's fee to hold a place (the server's amount; same rule as a fallback) */
+export function bookingFee(c: PCourse): number {
+  if (c.booking_fee != null) return Number(c.booking_fee);
+  if (c.fee_type === 'monthly') return Number(c.fee);
+  const months = c.duration_unit === 'months' ? Number(c.duration_value) : Number(c.duration_value) / 4;
+  return Math.min(Math.round(Number(c.fee) / Math.max(months, 1) / 100) * 100, courseTotal(c));
 }
 
 export function courseTotal(c: PCourse): number {

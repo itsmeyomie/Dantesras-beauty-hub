@@ -6,7 +6,7 @@ import { addIcons } from 'ionicons';
 import {
   barChartOutline, calendarOutline, cashOutline, checkmarkDoneOutline, constructOutline, cutOutline, peopleOutline, personCircleOutline,
   phonePortraitOutline, pricetagsOutline, receiptOutline, schoolOutline, settingsOutline, speedometerOutline, sunnyOutline,
-  walletOutline, mailOutline, storefrontOutline, keyOutline, logOutOutline, bagHandleOutline, cardOutline,
+  walletOutline, mailOutline, storefrontOutline, keyOutline, logOutOutline, bagHandleOutline, cardOutline, ribbonOutline,
 } from 'ionicons/icons';
 import { StaffAuthService } from '../core/staff-auth.service';
 import { StaffHeaderComponent } from './staff-header.component';
@@ -18,7 +18,7 @@ export interface Module { title: string; sub: string; url: string; icon: string;
 addIcons({
   constructOutline, speedometerOutline, storefrontOutline, sunnyOutline, calendarOutline, mailOutline, cashOutline, receiptOutline, peopleOutline,
   walletOutline, bagHandleOutline, cardOutline, cutOutline, pricetagsOutline, personCircleOutline, schoolOutline, checkmarkDoneOutline, barChartOutline,
-  settingsOutline, phonePortraitOutline, keyOutline, logOutOutline,
+  settingsOutline, phonePortraitOutline, keyOutline, logOutOutline, ribbonOutline,
 });
 
 export const MODULES: Module[] = [
@@ -38,6 +38,7 @@ export const MODULES: Module[] = [
   { title: 'Products', sub: '& stock', url: '/products', icon: 'pricetags-outline', area: 'products', group: 'Salon' },
   { title: 'Team', sub: 'commission', url: '/staff-list', icon: 'person-circle-outline', area: 'team', group: 'Salon' },
   { title: 'Students', sub: '& fees', url: '/school', icon: 'school-outline', area: 'school', group: 'School & owner' },
+  { title: 'My students', sub: 'I teach', url: '/my-students', icon: 'ribbon-outline', area: 'my-students', group: 'School & owner' },
   { title: 'Staff', sub: 'requests', url: '/staff-requests', icon: 'checkmark-done-outline', area: 'staff-requests', group: 'School & owner' },
   { title: 'Roles', sub: '& screens', url: '/roles', icon: 'key-outline', area: 'roles', group: 'School & owner' },
   { title: 'Reports', sub: 'all', url: '/reports', icon: 'bar-chart-outline', area: 'reports', group: 'School & owner' },

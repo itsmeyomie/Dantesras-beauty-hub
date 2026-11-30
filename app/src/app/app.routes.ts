@@ -57,6 +57,7 @@ export const routes: Routes = [
   s('checkout', 'checkout', () => import('./pages/checkout.page').then((m) => m.CheckoutPage)),
   s('sales', 'sales', () => import('./pages/sales.page').then((m) => m.SalesPage)),
   s('receipts', 'receipts', () => import('./pages/receipts.page').then((m) => m.ReceiptsPage)),
+  s('my-students', 'my-students', () => import('./staff/my-students.page').then((m) => m.MyStudentsPage)),
   s('clients', 'clients', () => import('./pages/clients.page').then((m) => m.ClientsPage)),
   s('clients/:id', 'clients', () => import('./pages/client-detail.page').then((m) => m.ClientDetailPage)),
   s('debts', 'debts', () => import('./pages/debts.page').then((m) => m.DebtsPage)),

@@ -1,6 +1,6 @@
 import { DatePipe } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { IonContent, IonRefresher, IonRefresherContent, ViewWillEnter, ViewWillLeave } from '@ionic/angular';
 import { DataService } from '../core/data.service';
 import { Booking } from '../core/models';
@@ -39,7 +39,7 @@ export const STATUS: Record<string, { label: string; tone: string }> = {
 @Component({
   selector: 'app-my-day',
   host: { class: 'portal' },
-  imports: [DatePipe, KshPipe, IonContent, IonRefresher, IonRefresherContent, StaffHeaderComponent, TeamBoardComponent, AssignSheetComponent],
+  imports: [DatePipe, KshPipe, RouterLink, IonContent, IonRefresher, IonRefresherContent, StaffHeaderComponent, TeamBoardComponent, AssignSheetComponent],
   template: `
     <ion-content>
       <ion-refresher slot="fixed" (ionRefresh)="refresh($event)"><ion-refresher-content></ion-refresher-content></ion-refresher>
@@ -104,6 +104,12 @@ export const STATUS: Record<string, { label: string; tone: string }> = {
           @if (!todays().length && !waiting().length) { <div class="p-empty">No clients for you yet today.</div> }
         </div>
 
+        @if (students() > 0) {
+          <a class="p-card p-row" routerLink="/my-students" style="margin-top:14px;text-decoration:none;color:inherit" data-testid="my-students-link">
+            <span class="p-spacer"><b>My students</b><span class="p-muted p-small" style="display:block">You teach {{ students() }} student{{ students() === 1 ? '' : 's' }}</span></span>
+            <span class="p-link">Open</span>
+          </a>
+        }
         <app-team-board [bookings]="board()" [now]="now()" />
       </div>
       <app-assign-sheet [booking]="assigning()" (closed)="assigning.set(null)" (done)="assigning.set(null); load()" />
@@ -117,6 +123,8 @@ export class MyDayPage implements ViewWillEnter, ViewWillLeave {
   private router = inject(Router);
   readonly all = signal<Booking[]>([]);
   readonly queue = signal<Booking[]>([]);
+  /** active students the owner gave me to teach */
+  readonly students = signal(0);
   readonly board = computed(() => [...this.all(), ...this.queue()]);
   readonly now = signal(Date.now());
   private timer?: ReturnType<typeof setInterval>;
@@ -181,6 +189,7 @@ export class MyDayPage implements ViewWillEnter, ViewWillLeave {
       const [b, q] = await Promise.all([this.data.bookingsBetween(from, to), this.data.walkinQueue()]);
       this.all.set(b);
       this.queue.set(q);
+      void this.data.myStudents().then((r) => this.students.set(r.filter((x) => x.status === 'active').length), () => undefined);
     } catch (e) {
       if (!quiet) this.ui.error(e);
     }

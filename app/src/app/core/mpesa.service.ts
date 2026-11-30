@@ -2,7 +2,7 @@ import { Injectable, inject } from '@angular/core';
 import { environment } from '../../environments/environment';
 import { DataService } from './data.service';
 
-export type StkPurpose = 'deposit' | 'debt' | 'school_fee';
+export type StkPurpose = 'deposit' | 'debt' | 'school_fee' | 'school_booking';
 export type StkState = 'pending' | 'success' | 'failed' | 'cancelled' | 'timeout';
 
 export interface StkRequest {
