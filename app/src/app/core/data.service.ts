@@ -3,7 +3,7 @@ import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import { environment } from '../../environments/environment';
 import {
   Booking, BookingService, BookingStatus, Category, Client, Course, Debt, OutsideBuy, PaymentInput, Product, Report,
-  AttDay, AttSummary, Attendance, CoursePhase, SchoolBooking, Service, Staff, StaffBalance, StaffRoleDef, Student, Variant,
+  AttDay, AttDaySheet, AttSumRow, AttSummary, Attendance, CoursePhase, SchoolBooking, Service, Staff, StaffBalance, StaffRoleDef, Student, Variant,
 } from './models';
 
 /** Adds the staff sign-in token (saved by StaffAuthService) to every database request. */
@@ -548,6 +548,12 @@ export class DataService {
   }
   schoolAttendance(studentId: string) {
     return this.rpc<Attendance>('school_attendance', { p_student: studentId });
+  }
+  schoolAttendanceDay(day: string | null) {
+    return this.rpc<AttDaySheet>('school_attendance_day', { p_day: day });
+  }
+  schoolAttendanceSummary(from: string | null, to: string | null) {
+    return this.rpc<AttSumRow[]>('school_attendance_summary', { p_from: from, p_to: to });
   }
   setSchoolAttendance(studentId: string, day: string, status: AttDay['status'], reason: string) {
     return this.rpc<Attendance>('school_attendance_set', { p_student: studentId, p_day: day, p_status: status, p_reason: reason });

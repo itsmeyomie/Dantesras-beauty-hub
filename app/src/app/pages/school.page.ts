@@ -11,11 +11,12 @@ import { addOutline } from 'ionicons/icons';
 import { DataService } from '../core/data.service';
 import { Attendance, AttDay, Course, PaymentInput, SchoolBooking, SchoolBookingItem, Student, methodLabel } from '../core/models';
 import { AttendanceListComponent, CourseProgressComponent } from '../core/course-progress.component';
+import { SchoolAttendanceComponent } from './school-attendance.component';
 import { NotConfiguredComponent } from '../core/not-configured.component';
 import { PayDialogComponent } from '../core/pay-dialog.component';
 import { KshPipe, Ui, ymd } from '../core/ui';
 
-type Tab = 'students' | 'courses' | 'bookings' | 'applications';
+type Tab = 'students' | 'attendance' | 'courses' | 'bookings' | 'applications';
 interface AcceptItem extends SchoolBookingItem { off: number | null; mode: 'ksh' | 'pct'; teacher_id: string | null; }
 interface Accepting { b: SchoolBooking; start: string; note: string; items: AcceptItem[]; }
 
@@ -24,7 +25,7 @@ interface Accepting { b: SchoolBooking; start: string; note: string; items: Acce
   imports: [
     FormsModule, DatePipe, KshPipe, IonHeader, IonToolbar, IonButtons, IonMenuButton, IonTitle, IonContent, IonButton, IonIcon,
     IonSegment, IonSegmentButton, IonLabel, IonSearchbar, IonModal, IonItem, IonInput, IonSelect, IonSelectOption, IonTextarea,
-    IonToggle, NotConfiguredComponent, PayDialogComponent, CourseProgressComponent, AttendanceListComponent,
+    IonToggle, NotConfiguredComponent, PayDialogComponent, CourseProgressComponent, AttendanceListComponent, SchoolAttendanceComponent,
   ],
   template: `
     <ion-header><ion-toolbar>
@@ -42,6 +43,7 @@ interface Accepting { b: SchoolBooking; start: string; note: string; items: Acce
         <div class="school-brand"><img src="assets/school-logo.png" alt="Dantesras Hair and Beauty School logo" /></div>
         <ion-segment [value]="tab()" (ionChange)="tab.set($any($event.detail.value))" [scrollable]="true">
           <ion-segment-button value="students"><ion-label>Students</ion-label></ion-segment-button>
+          <ion-segment-button value="attendance" data-testid="tab-attendance"><ion-label>Attendance</ion-label></ion-segment-button>
           @if (data.owner()) {
             <ion-segment-button value="bookings" data-testid="tab-bookings"><ion-label>Bookings ({{ openBookings().length }})</ion-label></ion-segment-button>
           }
@@ -126,6 +128,10 @@ interface Accepting { b: SchoolBooking; start: string; note: string; items: Acce
               </tbody>
             </table>
           </div>
+        }
+
+        @if (tab() === 'attendance') {
+          <app-school-attendance [students]="students()" [teachers]="teachers()" (openStudent)="openById($event)" (changed)="load()" />
         }
 
         @if (tab() === 'courses') {
@@ -225,10 +231,16 @@ interface Accepting { b: SchoolBooking; start: string; note: string; items: Acce
                   <ion-select label="Status" labelPlacement="stacked" interface="popover" [(ngModel)]="f.status">
                     <ion-select-option value="active">Active</ion-select-option>
                     <ion-select-option value="completed">Completed</ion-select-option>
-                    <ion-select-option value="dropped">Dropped</ion-select-option>
+                    <ion-select-option value="dropped">Dropped out</ion-select-option>
                   </ion-select>
                 </ion-item>
+                @if (f.status === 'dropped') {
+                  <ion-item lines="none" class="field"><ion-input label="Date they left" labelPlacement="stacked" type="date" [(ngModel)]="f.ended_at" data-testid="student-ended"></ion-input></ion-item>
+                }
               </div>
+              @if (f.status === 'dropped') {
+                <ion-item lines="none" class="field"><ion-input label="Why they dropped out (needed)" labelPlacement="stacked" [(ngModel)]="f.end_reason" data-testid="student-end-reason"></ion-input></ion-item>
+              }
               <ion-item lines="none" class="field"><ion-textarea label="Notes" labelPlacement="stacked" autoGrow="true" [(ngModel)]="f.notes"></ion-textarea></ion-item>
               <div class="row" style="margin-top:12px">
                 <span class="spacer"></span>
@@ -354,7 +366,7 @@ export class SchoolPage implements ViewWillEnter {
   }
   ionViewWillEnter() {
     const t = this.tabParam();
-    if (t === 'applications' || t === 'courses' || t === 'students' || t === 'bookings') this.tab.set(t);
+    if (t === 'applications' || t === 'courses' || t === 'students' || t === 'bookings' || t === 'attendance') this.tab.set(t);
     this.load();
   }
   async load() {
@@ -496,14 +508,22 @@ export class SchoolPage implements ViewWillEnter {
   }
   async saveStudent(f: Partial<Student>) {
     if (!f.name?.trim() || !f.course_id) return this.ui.toast('Enter the name and course', 'danger');
+    const dropped = f.status === 'dropped';
+    if (dropped && !f.end_reason?.trim()) return this.ui.toast('Please give the reason they dropped out', 'danger');
     try {
-      await this.data.saveStudent({ ...f, name: f.name.trim(), total_fee: Number(f.total_fee), teacher_id: f.teacher_id || null });
+      await this.data.saveStudent({ ...f, name: f.name.trim(), total_fee: Number(f.total_fee), teacher_id: f.teacher_id || null,
+        ...(f.status === 'active' ? { ended_at: null, end_reason: null }
+          : { ended_at: f.ended_at || (dropped ? ymd(new Date()) : null), end_reason: f.end_reason?.trim() || null }) });
       this.studentForm.set(null);
       this.ui.toast('Student saved');
       this.load();
     } catch (e) {
       this.ui.error(e);
     }
+  }
+  openById(id: string) {
+    const s = this.students().find((x) => x.id === id);
+    if (s) void this.openStudent(s);
   }
   async openStudent(s: Student) {
     this.selected.set(s);

@@ -84,6 +84,7 @@ export interface Student {
   total_fee: number; paid?: number; balance?: number; notes: string | null;
   teacher_id?: string | null; teacher_name?: string | null; discount?: number; booking_credit?: number;
   finish_date?: string | null; phase?: CoursePhase; attendance?: AttSummary | null; attendance_from?: string | null;
+  ended_at?: string | null; end_reason?: string | null;
 }
 /** where a student is in the course: worked out from the start date and the course length */
 export type CoursePhase = 'upcoming' | 'in_progress' | 'finished' | 'completed' | 'dropped';
@@ -92,6 +93,14 @@ export interface AttSummary {
   today: 'present' | 'absent' | 'excused' | null; school_day: boolean; closed: boolean; can_mark: boolean;
 }
 export interface AttDay { day: string; status: 'present' | 'absent' | 'excused' | 'open'; reason: string | null; by: string | null; at: string | null; }
+/** School → Attendance: one day */
+export interface AttDayRow { id: string; name: string; phone: string | null; course: string; teacher: string | null; teacher_id: string | null;
+  status: AttDay['status']; at: string | null; reason: string | null; by: string | null; }
+export interface AttDaySheet { day: string; school_day: boolean; today: string; closed: boolean; students: AttDayRow[]; }
+/** School → Attendance: one student over a period */
+export interface AttSumRow { id: string; name: string; course: string; course_id: string; teacher: string | null; teacher_id: string | null;
+  status: string; phase: CoursePhase; start_date: string; finish_date: string; ended_at: string | null; end_reason: string | null;
+  present: number; absent: number; excused: number; rate: number | null; absent_run: number; }
 export interface Attendance { summary: AttSummary | null; days: AttDay[]; }
 export interface SchoolBookingItem {
   id: string; course_id: string; course: string; booking_fee: number; course_total: number;
