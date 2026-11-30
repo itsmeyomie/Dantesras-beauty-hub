@@ -1,1 +1,0 @@
-import{x as $}from"./main-6LYFM7IN.js";var t=$(`Browser`,{web:()=>import(`./chunk-U2Vw7dWU.js`).then(e=>new e.BrowserWeb)});export{t as Browser};

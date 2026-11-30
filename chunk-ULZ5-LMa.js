@@ -1,0 +1,1 @@
+import{S as $}from"./main-XVIDC27B.js";var t=$(`Browser`,{web:()=>import(`./chunk-C1D2-PqW.js`).then(e=>new e.BrowserWeb)});export{t as Browser};
