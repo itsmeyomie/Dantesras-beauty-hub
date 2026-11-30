@@ -1,1 +1,0 @@
-import{S as $}from"./main-XVIDC27B.js";var o=$(`App`,{web:()=>import(`./chunk-BewbPqVi.js`).then(e=>new e.AppWeb)});export{o as App};

@@ -1,0 +1,1 @@
+import{S as $}from"./main-DOVGSD77.js";var t=$(`Browser`,{web:()=>import(`./chunk-i9ZkZLKy.js`).then(e=>new e.BrowserWeb)});export{t as Browser};

@@ -1,0 +1,1 @@
+import{S as $}from"./main-DOVGSD77.js";var t=$(`Share`,{web:()=>import(`./chunk-WrfdxIvs.js`).then(r=>new r.ShareWeb)});export{t as Share};

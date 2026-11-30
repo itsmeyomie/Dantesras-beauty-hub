@@ -1,0 +1,1 @@
+import{S as $}from"./main-DOVGSD77.js";var o=$(`App`,{web:()=>import(`./chunk-Cu7QVBi8.js`).then(e=>new e.AppWeb)});export{o as App};
