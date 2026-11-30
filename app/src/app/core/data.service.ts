@@ -3,7 +3,7 @@ import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import { environment } from '../../environments/environment';
 import {
   Booking, BookingService, BookingStatus, Category, Client, Course, Debt, OutsideBuy, PaymentInput, Product, Report,
-  SchoolBooking, Service, Staff, StaffBalance, StaffRoleDef, Student, Variant,
+  AttDay, AttSummary, Attendance, CoursePhase, SchoolBooking, Service, Staff, StaffBalance, StaffRoleDef, Student, Variant,
 } from './models';
 
 /** Adds the staff sign-in token (saved by StaffAuthService) to every database request. */
@@ -502,7 +502,7 @@ export class DataService {
     return this.run<Student[]>(this.db.from('v_student_balances').select('*').order('name'));
   }
   saveStudent(s: Partial<Student>) {
-    const { course_name: _c, paid: _p, balance: _b, teacher_name: _t, ...row } = s;
+    const { course_name: _c, paid: _p, balance: _b, teacher_name: _t, finish_date: _f, phase: _ph, attendance: _a, ...row } = s;
     return this.run(s.id ? this.db.from('students').update(row).eq('id', s.id) : this.db.from('students').insert(row));
   }
   studentPayments(studentId: string) {
@@ -543,7 +543,14 @@ export class DataService {
   }
   /** The signed-in teacher's students. */
   myStudents() {
-    return this.rpc<{ id: string; name: string; phone: string | null; course: string; start_date: string; status: string }[]>('my_students', {});
+    return this.rpc<{ id: string; name: string; phone: string | null; course: string; start_date: string; status: string;
+      finish_date?: string | null; phase?: CoursePhase; attendance?: AttSummary | null }[]>('my_students', {});
+  }
+  schoolAttendance(studentId: string) {
+    return this.rpc<Attendance>('school_attendance', { p_student: studentId });
+  }
+  setSchoolAttendance(studentId: string, day: string, status: AttDay['status'], reason: string) {
+    return this.rpc<Attendance>('school_attendance_set', { p_student: studentId, p_day: day, p_status: status, p_reason: reason });
   }
   declineApplication(id: string, reason: string) {
     return this.run(this.db.rpc('decline_application', { p_id: id, p_reason: reason }));

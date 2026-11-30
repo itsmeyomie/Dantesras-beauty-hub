@@ -210,6 +210,9 @@ The salon and the school share **one location** (Karuguru Junction, Kamakis), so
 - **SC-12 Non-refundable, but never lost:** the booking fee is not refunded. If the owner declines or the person cancels, the money stays as credit and **counts toward their next booking** – they only top up the difference.
 - **SC-13 Owner only:** only the owner sees school bookings and accepts or declines them. On accepting, the owner can give a **discount per course** (KSh or %) and picks the **teacher** for each course from the stylists/tutors (stylists teach students while they work on real clients).
 - **SC-14 Teachers and balances:** each teacher sees **My students** (name, course, start date, phone). Every payment the school records updates the student's **fee balance** in the client app, and the student gets a notification with the new balance.
+- **SC-15 Course progress (added 30 Nov 2026):** from the start date and the course length each student's course shows **"Expected to start <date>"** (future start), **"In progress · week N of M · expected to finish <date>"**, or **"Course time completed"**. The student, the teacher and the owner see it.
+- **SC-16 Daily attendance:** on school days (**Monday–Saturday**) a student whose course is in progress presses **"I'm present today"** in the client app, **any time before 7:00 pm** (no late/on-time). The teacher and the owner get an alert. After 7 pm the button is closed; anyone who did not press it is marked **absent** and the teacher and owner are alerted. Students, teachers and the owner see days present / absent / excused and the attendance rate. No location check for now.
+- **SC-17 Attendance corrections:** the teacher or the owner can change any day of the course up to today to present, absent or excused; **a reason is required** and kept with who changed it.
 
 ---
 

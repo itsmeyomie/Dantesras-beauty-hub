@@ -5,6 +5,8 @@ import { Router } from '@angular/router';
 import { IonContent, IonHeader, IonIcon, IonModal, IonTitle, IonToolbar, ViewDidLeave, ViewWillEnter } from '@ionic/angular';
 import { addIcons } from 'ionicons';
 import { addOutline, checkmarkOutline, personOutline, ribbonOutline, timeOutline, walletOutline } from 'ionicons/icons';
+import { AttendanceListComponent, CourseProgressComponent } from '../core/course-progress.component';
+import { AttDay } from '../core/models';
 import { StkPushComponent } from '../core/stk-push.component';
 import { KshPipe, Ui, ymd } from '../core/ui';
 import { PCourse, PortalService, SchoolBooking, SchoolInfo, bookingFee, courseTotal } from './portal.service';
@@ -29,7 +31,7 @@ type Step = 'form' | 'pay' | 'done';
 @Component({
   selector: 'app-portal-school',
   host: { class: 'portal' },
-  imports: [FormsModule, DatePipe, KshPipe, IonHeader, IonToolbar, IonTitle, IonContent, IonIcon, IonModal, StkPushComponent, PortalTabsComponent],
+  imports: [FormsModule, DatePipe, KshPipe, IonHeader, IonToolbar, IonTitle, IonContent, IonIcon, IonModal, StkPushComponent, PortalTabsComponent, CourseProgressComponent, AttendanceListComponent],
   template: `
     <ion-header><ion-toolbar><ion-title>School</ion-title></ion-toolbar></ion-header>
     <ion-content>
@@ -39,7 +41,7 @@ type Step = 'form' | 'pay' | 'done';
             <img src="assets/school-logo.png" alt="Dantesras Hair and Beauty School" style="width:68px;height:68px;border-radius:18px;background:#fff;object-fit:cover" />
             <div><div class="brand" style="font-size:.8rem">DANTESRAS</div><div class="p-serif" style="font-size:1.25rem;font-weight:700">Hair and Beauty School</div></div>
           </div>
-          <p style="margin-top:14px">Hands-on training at the salon, Monday – Friday from 9:00 am. Learn on real clients with your teacher.</p>
+          <p style="margin-top:14px">Hands-on training at the salon, Monday – Saturday from 9:00 am. Learn on real clients with your teacher.</p>
         </section>
 
         @if (info(); as s) {
@@ -52,8 +54,26 @@ type Step = 'form' | 'pay' | 'done';
               <div class="p-card" data-testid="enrolment">
                 <div class="p-row"><ion-icon name="ribbon-outline" style="font-size:22px;color:var(--p-maroon)"></ion-icon>
                   <div class="p-spacer"><div style="font-weight:700">{{ e.course }}</div>
-                    <div class="p-muted p-small">{{ e.name }} · started {{ e.start_date | date: 'd MMM y' }}</div></div>
+                    <div class="p-muted p-small">{{ e.name }}</div></div>
                   <span class="p-badge {{ e.status === 'active' ? 'ok' : 'done' }}">{{ e.status }}</span></div>
+                <app-course-progress [start]="e.start_date" [finish]="e.finish_date" [phase]="e.phase" [status]="e.status" [att]="e.attendance" [showToday]="true" />
+                @if (e.attendance; as a) {
+                  @if (a.can_mark) {
+                    <button class="p-btn block present-btn" style="margin-top:10px" [disabled]="marking() === e.id" (click)="present(e)" data-testid="present-btn">
+                      <ion-icon name="checkmark-outline"></ion-icon>I'm present today</button>
+                    <div class="p-muted p-small" style="margin-top:4px;text-align:center">Press any time before 7:00 pm</div>
+                  } @else if (e.phase === 'in_progress' && a.today === 'present') {
+                    <div class="p-note ok" style="margin-top:10px" data-testid="present-done"><ion-icon name="checkmark-outline" style="vertical-align:-2px"></ion-icon> You are marked present today.</div>
+                  } @else if (e.phase === 'in_progress' && a.school_day && a.closed && !a.today) {
+                    <div class="p-note" style="margin-top:10px" data-testid="present-closed">Present closes at 7 pm – come back tomorrow.</div>
+                  } @else if (e.phase === 'in_progress' && !a.school_day) {
+                    <div class="p-note" style="margin-top:10px" data-testid="present-sunday">No school on Sunday – see you on Monday.</div>
+                  }
+                }
+                @if (e.phase && e.phase !== 'upcoming') {
+                  <button class="p-link" style="margin-top:8px" (click)="toggleDays(e.id)" data-testid="att-toggle">{{ daysOpen() === e.id ? 'Hide attendance' : 'See attendance' }}</button>
+                  @if (daysOpen() === e.id) { <app-attendance-list [days]="days()" /> }
+                }
                 @if (e.teacher) {
                   <div class="p-muted p-small" style="margin-top:6px" data-testid="enrol-teacher"><ion-icon name="person-outline" style="vertical-align:-2px"></ion-icon> Teacher: {{ e.teacher }}</div>
                 }
@@ -230,6 +250,9 @@ export class PortalSchoolPage implements ViewWillEnter, ViewDidLeave {
   readonly fee = bookingFee;
   f = this.blank();
   private timer?: ReturnType<typeof setInterval>;
+  marking = signal<string | null>(null);
+  daysOpen = signal<string | null>(null);
+  days = signal<AttDay[]>([]);
 
   constructor() {
     addIcons({ addOutline, checkmarkOutline, personOutline, ribbonOutline, timeOutline, walletOutline });
@@ -347,6 +370,30 @@ export class PortalSchoolPage implements ViewWillEnter, ViewDidLeave {
     } catch (e) {
       this.ui.error(e);
     }
+  }
+  /** "I'm present today": the teacher and the owner are told */
+  async present(e: SchoolInfo['enrolments'][number]) {
+    this.marking.set(e.id);
+    try {
+      await this.p.markPresent(e.id);
+      this.ui.toast('Marked present – your teacher has been told', 'success');
+      await this.load(true);
+      if (this.daysOpen() === e.id) await this.loadDays(e.id);
+    } catch (err) {
+      this.ui.error(err);
+      await this.load(true);
+    } finally {
+      this.marking.set(null);
+    }
+  }
+  async toggleDays(id: string) {
+    if (this.daysOpen() === id) { this.daysOpen.set(null); return; }
+    this.days.set([]);
+    this.daysOpen.set(id);
+    await this.loadDays(id);
+  }
+  private async loadDays(id: string) {
+    try { this.days.set((await this.p.schoolAttendance(id)).days ?? []); } catch (err) { this.ui.error(err); }
   }
   private ksh(n: number) {
     return 'KSh ' + Math.round(n).toLocaleString('en-KE');

@@ -83,7 +83,16 @@ export interface Student {
   course_id: string; course_name?: string; start_date: string; status: 'active' | 'completed' | 'dropped';
   total_fee: number; paid?: number; balance?: number; notes: string | null;
   teacher_id?: string | null; teacher_name?: string | null; discount?: number; booking_credit?: number;
+  finish_date?: string | null; phase?: CoursePhase; attendance?: AttSummary | null; attendance_from?: string | null;
 }
+/** where a student is in the course: worked out from the start date and the course length */
+export type CoursePhase = 'upcoming' | 'in_progress' | 'finished' | 'completed' | 'dropped';
+export interface AttSummary {
+  present: number; absent: number; excused: number; rate: number | null;
+  today: 'present' | 'absent' | 'excused' | null; school_day: boolean; closed: boolean; can_mark: boolean;
+}
+export interface AttDay { day: string; status: 'present' | 'absent' | 'excused' | 'open'; reason: string | null; by: string | null; at: string | null; }
+export interface Attendance { summary: AttSummary | null; days: AttDay[]; }
 export interface SchoolBookingItem {
   id: string; course_id: string; course: string; booking_fee: number; course_total: number;
   student_id: string | null; discount: number | null; total_fee: number | null; teacher: string | null;

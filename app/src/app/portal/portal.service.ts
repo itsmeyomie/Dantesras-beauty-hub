@@ -1,3 +1,4 @@
+import { AttSummary, Attendance, CoursePhase } from '../core/models';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { environment } from '../../environments/environment';
@@ -55,7 +56,8 @@ export interface SchoolInfo {
   bookings: SchoolBooking[];
   applications: { id: string; course: string; name: string; status: string; preferred_start: string | null; response_note: string | null; created_at: string; total: number }[];
   enrolments: { id: string; name: string; course: string; start_date: string; status: string; total_fee: number; discount: number; booking_credit: number;
-    paid: number; balance: number; phone: string | null; teacher: string | null }[];
+    paid: number; balance: number; phone: string | null; teacher: string | null;
+    finish_date?: string | null; phase?: CoursePhase; attendance?: AttSummary | null }[];
 }
 export interface Slot { time: string; free: boolean; }
 
@@ -260,6 +262,13 @@ export class PortalService {
   }
   cancelSchoolBooking(id: string) {
     return this.authed<void>('portal_school_cancel', { p_id: id });
+  }
+  /** "I'm present today" */
+  markPresent(studentId: string) {
+    return this.authed<AttSummary>('portal_school_present', { p_student: studentId });
+  }
+  schoolAttendance(studentId: string) {
+    return this.authed<Attendance>('portal_school_attendance', { p_student: studentId });
   }
 }
 

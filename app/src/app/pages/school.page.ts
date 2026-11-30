@@ -9,7 +9,8 @@ import {
 import { addIcons } from 'ionicons';
 import { addOutline } from 'ionicons/icons';
 import { DataService } from '../core/data.service';
-import { Course, PaymentInput, SchoolBooking, SchoolBookingItem, Student, methodLabel } from '../core/models';
+import { Attendance, AttDay, Course, PaymentInput, SchoolBooking, SchoolBookingItem, Student, methodLabel } from '../core/models';
+import { AttendanceListComponent, CourseProgressComponent } from '../core/course-progress.component';
 import { NotConfiguredComponent } from '../core/not-configured.component';
 import { PayDialogComponent } from '../core/pay-dialog.component';
 import { KshPipe, Ui, ymd } from '../core/ui';
@@ -23,7 +24,7 @@ interface Accepting { b: SchoolBooking; start: string; note: string; items: Acce
   imports: [
     FormsModule, DatePipe, KshPipe, IonHeader, IonToolbar, IonButtons, IonMenuButton, IonTitle, IonContent, IonButton, IonIcon,
     IonSegment, IonSegmentButton, IonLabel, IonSearchbar, IonModal, IonItem, IonInput, IonSelect, IonSelectOption, IonTextarea,
-    IonToggle, NotConfiguredComponent, PayDialogComponent,
+    IonToggle, NotConfiguredComponent, PayDialogComponent, CourseProgressComponent, AttendanceListComponent,
   ],
   template: `
     <ion-header><ion-toolbar>
@@ -115,7 +116,8 @@ interface Accepting { b: SchoolBooking; start: string; note: string; items: Acce
               <tbody>
                 @for (s of filtered(); track s.id) {
                   <tr (click)="openStudent(s)" style="cursor:pointer" [style.opacity]="s.status === 'active' ? 1 : 0.5" data-testid="student-row">
-                    <td><strong>{{ s.name }}</strong><br /><span class="muted small">{{ s.phone }} · started {{ s.start_date | date: 'd MMM y' }}</span></td>
+                    <td><strong>{{ s.name }}</strong><br /><span class="muted small">{{ s.phone }}</span>
+                      <app-course-progress [start]="s.start_date" [finish]="s.finish_date" [phase]="s.phase" [status]="s.status" [att]="s.attendance" /></td>
                     <td>{{ s.course_name }}@if (s.teacher_name) { <br /><span class="muted small">Teacher: {{ s.teacher_name }}</span> }@if (s.status !== 'active') { <br /><span class="pill">{{ s.status }}</span> }</td>
                     <td class="num">{{ s.paid | ksh }}</td>
                     <td class="num"><strong [class.maroon]="(s.balance ?? 0) > 0">{{ s.balance | ksh }}</strong></td>
@@ -245,7 +247,8 @@ interface Accepting { b: SchoolBooking; start: string; note: string; items: Acce
             <ion-buttons slot="end"><ion-button (click)="editStudent(selected())">Edit</ion-button><ion-button (click)="selected.set(null)">Close</ion-button></ion-buttons></ion-toolbar></ion-header>
           <ion-content class="ion-padding">
             @if (selected(); as s) {
-              <p>{{ s.course_name }} · started {{ s.start_date | date: 'd MMM y' }} · {{ s.phone }}</p>
+              <p>{{ s.course_name }} · {{ s.phone }}</p>
+              <app-course-progress [start]="s.start_date" [finish]="s.finish_date" [phase]="s.phase" [status]="s.status" [att]="att()?.summary ?? s.attendance" [showToday]="true" />
               <p class="small" data-testid="student-teacher-line">Teacher: <strong>{{ s.teacher_name || 'not chosen yet' }}</strong></p>
               <div class="grid">
                 <div class="card stat"><div class="label">Course fee</div><div class="value">{{ s.total_fee | ksh }}</div>
@@ -267,6 +270,11 @@ interface Accepting { b: SchoolBooking; start: string; note: string; items: Acce
                 }
                 @if (!feePayments().length && !(s.booking_credit ?? 0)) { <tr><td class="muted">No payments yet.</td></tr> }
               </tbody></table>
+              @if (s.phase !== 'upcoming') {
+                <div class="section-title">Attendance</div>
+                <p class="muted small" style="margin:0 0 6px">Tap Change to correct a day (a reason is needed).</p>
+                <app-attendance-list [days]="att()?.days ?? []" [canEdit]="true" (fix)="fixDay(s, $event)" />
+              }
             }
           </ion-content>
         </ng-template>
@@ -329,6 +337,7 @@ export class SchoolPage implements ViewWillEnter {
   readonly busy = signal(false);
   readonly students = signal<Student[]>([]);
   readonly studentForm = signal<Partial<Student> | null>(null);
+  readonly att = signal<Attendance | null>(null);
   readonly courseForm = signal<Partial<Course> | null>(null);
   readonly selected = signal<Student | null>(null);
   readonly feePayments = signal<Awaited<ReturnType<DataService['studentPayments']>>>([]);
@@ -498,10 +507,22 @@ export class SchoolPage implements ViewWillEnter {
   }
   async openStudent(s: Student) {
     this.selected.set(s);
+    this.att.set(null);
     try {
       this.feePayments.set(await this.data.studentPayments(s.id));
     } catch (e) {
       this.ui.error(e);
+    }
+    this.data.schoolAttendance(s.id).then((a) => this.selected()?.id === s.id && this.att.set(a)).catch(() => undefined);
+  }
+  /** owner / school staff correct one day */
+  async fixDay(s: Student, e: { day: string; status: AttDay['status']; reason: string }) {
+    try {
+      this.att.set(await this.data.setSchoolAttendance(s.id, e.day, e.status, e.reason));
+      this.ui.toast('Attendance updated', 'success');
+      void this.load();
+    } catch (err) {
+      this.ui.error(err);
     }
   }
   async afterFee() {
