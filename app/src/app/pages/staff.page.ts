@@ -27,6 +27,15 @@ type Period = 'today' | 'week' | 'biweek' | 'month';
       <div class="page-wrap">
         <app-not-configured />
         <p class="muted small">Pay is worked out at checkout from each service's amounts (KSh). Tap a person to see every job, pay any amount, or (owner) change what someone gets.</p>
+        @if (overlaps().length) {
+          <div class="card" data-testid="overlaps" style="border-color:#d9a441">
+            <strong>Records that share details</strong>
+            <p class="muted small" style="margin:4px 0 8px">These were added before the one-account rule. They are left as they are; new accounts cannot repeat them.</p>
+            @for (o of overlaps(); track $index) {
+              <div class="small" style="overflow-wrap:anywhere">{{ o.a }} and {{ o.b }} – same {{ o.field }} ({{ o.value }})</div>
+            }
+          </div>
+        }
         <div class="card team-list" data-testid="team-list">
           @if (!balances().length) { <div class="empty">No staff yet.</div> }
           @for (b of balances(); track b.staff_id) {
@@ -126,6 +135,7 @@ export class StaffPage implements ViewWillEnter {
   readonly selected = signal<StaffBalance | null>(null);
   readonly earnings = signal<Awaited<ReturnType<DataService['staffEarnings']>>>([]);
   readonly payouts = signal<Awaited<ReturnType<DataService['staffPayouts']>>>([]);
+  readonly overlaps = signal<{ field: string; a: string; b: string; value: string }[]>([]);
   period: Period = 'week';
 
   constructor() {
@@ -138,6 +148,7 @@ export class StaffPage implements ViewWillEnter {
     if (!this.data.configured) return;
     try {
       this.balances.set(await this.data.staffBalances());
+      this.overlaps.set(await this.data.rpc<{ field: string; a: string; b: string; value: string }[]>('account_overlaps', {}).catch(() => []));
     } catch (e) {
       this.ui.error(e);
     }

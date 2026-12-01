@@ -52,6 +52,9 @@ export class DataService {
       if (error.message.includes('SERVICE_PAUSED')) window.dispatchEvent(new CustomEvent('dbh-paused', { detail: error.message }));
       throw new Error(error.message);
     }
+    // a second account with someone else's email / phone is refused by the database (it also alerts the owner)
+    const blocked = (data as { blocked?: unknown } | null)?.blocked;
+    if (typeof blocked === 'string') throw new Error(blocked);
     return data as T;
   }
 
@@ -88,6 +91,26 @@ export class DataService {
     if (error) throw this.authError(error);
     try {
       return await this.run<{ ok: boolean; name: string }>(this.auth.rpc('staff_reset_password', { p_password: password }));
+    } finally {
+      await this.auth.auth.signOut({ scope: 'local' }).catch(() => undefined);
+    }
+  }
+  /** Staff sign-up: check the emailed code, then create the account for that confirmed email. */
+  async authStaffSignup<T>(email: string, code: string, p: Record<string, unknown>): Promise<T> {
+    const { error } = await this.auth.auth.verifyOtp({ email, token: code, type: 'email' });
+    if (error) throw this.authError(error);
+    try {
+      return await this.run<T>(this.auth.rpc('staff_signup_verified', { p }));
+    } finally {
+      await this.auth.auth.signOut({ scope: 'local' }).catch(() => undefined);
+    }
+  }
+  /** Client changes their email: check the code sent to the new address, then save it. */
+  async authChangeClientEmail<T>(token: string, email: string, code: string): Promise<T> {
+    const { error } = await this.auth.auth.verifyOtp({ email, token: code, type: 'email' });
+    if (error) throw this.authError(error);
+    try {
+      return await this.run<T>(this.auth.rpc('portal_change_email', { p_token: token }));
     } finally {
       await this.auth.auth.signOut({ scope: 'local' }).catch(() => undefined);
     }

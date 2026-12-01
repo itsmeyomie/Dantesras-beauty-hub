@@ -8,13 +8,14 @@ import { StaffAuthService, resizePhoto } from '../core/staff-auth.service';
 import { AppControlService } from '../core/app-control.service';
 import { LiveUpdateService } from '../core/live-update.service';
 import { Ui } from '../core/ui';
+import { DevicesComponent } from '../core/devices.component';
 import { StaffHeaderComponent } from './staff-header.component';
 
 /** My profile: photo (clients see it), name, phone, speciality, password, sign out. */
 @Component({
   selector: 'app-me',
   host: { class: 'portal' },
-  imports: [FormsModule, IonContent, IonIcon, StaffHeaderComponent],
+  imports: [FormsModule, IonContent, IonIcon, StaffHeaderComponent, DevicesComponent],
   template: `
     <ion-content>
       <div class="p-wrap">
@@ -35,6 +36,7 @@ import { StaffHeaderComponent } from './staff-header.component';
         <label class="p-field"><span>New password (leave empty to keep)</span><input class="p-input" type="password" autocomplete="new-password" [(ngModel)]="f.password" /></label>
         @if (error()) { <div class="p-error">{{ error() }}</div> }
         <button class="p-btn block" (click)="save()" [disabled]="busy()" data-testid="me-save">Save</button>
+        <app-devices kind="staff" [token]="auth.token()" />
         <button class="p-btn block ghost" style="margin-top:10px" (click)="signOut()" data-testid="me-signout"><ion-icon name="log-out-outline"></ion-icon>Sign out</button>
         <p class="p-muted p-small" style="text-align:center;margin-top:14px" data-testid="me-version">App {{ ctl.version() }} · screens {{ live.build }}</p>
       </div>

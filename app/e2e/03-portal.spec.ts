@@ -192,7 +192,7 @@ test('calendar and any-time picking: closed hours and a busy stylist suggest oth
   // a real month calendar: past days can't be picked, Next stays off until a time is OK
   await expect(v.getByTestId('cal-month')).toBeVisible();
   const yesterday = v.locator('app-month-calendar [data-date]').first();
-  await expect(yesterday).toBeDisabled();
+  if (!(await yesterday.getAttribute('class'))?.includes('today')) await expect(yesterday).toBeDisabled(); // on the 1st of a month the first cell is today
   await pickDay(page, bookingOffset());
   await expect(v.getByTestId('book-next')).toBeDisabled();
 

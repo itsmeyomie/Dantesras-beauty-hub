@@ -7,7 +7,7 @@ import { IonContent, IonSpinner } from '@ionic/angular';
 import { StaffAuthService, StaffMe, resizePhoto } from '../core/staff-auth.service';
 import { Ui } from '../core/ui';
 
-type Mode = 'signin' | 'create' | 'owner' | 'pending' | 'forgot' | 'reset' | 'google-test' | 'google-wait';
+type Mode = 'signin' | 'create' | 'owner' | 'pending' | 'forgot' | 'reset' | 'verify' | 'google-test' | 'google-wait';
 
 /** Staff: sign in, create an account (owner approves), first owner setup, waiting screen. */
 @Component({
@@ -81,6 +81,23 @@ type Mode = 'signin' | 'create' | 'owner' | 'pending' | 'forgot' | 'reset' | 'go
             @if (wait() > 0) { <span class="p-muted">Send a new code in {{ wait() }}s</span> }
             @else { <button class="p-link" (click)="sendReset()">Send a new code</button> }</p>
           <button class="p-link" style="display:block;margin:6px auto" (click)="switch('signin')">Back to sign in</button>
+        } @else if (mode() === 'verify') {
+          <div class="p-kicker">Dantesras · staff</div>
+          <h1 class="p-display" style="margin-top:6px">Confirm your <strong class="blk">email</strong></h1>
+          <p class="p-muted" style="margin:10px 2px 14px">We sent a 6-digit code to <b>{{ sentTo() }}</b>. Check your inbox and spam.
+            <button class="p-link" (click)="switch('create')">Change email</button></p>
+          @if (devCode()) {
+            <div class="p-note sim" data-testid="su-dev-code">Test mode – no email was sent. Your code is <strong>{{ devCode() }}</strong></div>
+          }
+          <label class="p-field"><span>6-digit code</span>
+            <input class="p-input p-code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="••••••" [(ngModel)]="code" (keyup.enter)="verifyCreate()" data-testid="su-code" /></label>
+          @if (error()) { <div class="p-error" data-testid="su-error">{{ error() }}</div> }
+          <button class="p-btn block" (click)="verifyCreate()" [disabled]="busy()" data-testid="su-verify">
+            @if (busy()) { <ion-spinner name="dots"></ion-spinner> } @else { Request access }</button>
+          <p class="p-center p-small" style="margin-top:14px">
+            @if (wait() > 0) { <span class="p-muted">Send a new code in {{ wait() }}s</span> }
+            @else { <button class="p-link" (click)="sendSignupCode()">Send a new code</button> }</p>
+          <button class="p-link" style="display:block;margin:6px auto" (click)="switch('create')">Back</button>
         } @else {
           <div class="p-kicker">Dantesras · staff</div>
           <h1 class="p-display" style="margin-top:6px">
@@ -146,7 +163,7 @@ type Mode = 'signin' | 'create' | 'owner' | 'pending' | 'forgot' | 'reset' | 'go
           @if (error()) { <div class="p-error" data-testid="su-error">{{ error() }}</div> }
           <button class="p-btn block" style="margin-top:8px" (click)="submit()" [disabled]="busy()" data-testid="su-submit">
             @if (busy()) { <ion-spinner name="dots"></ion-spinner> }
-            @else { {{ mode() === 'create' ? 'Request access' : mode() === 'owner' ? 'Create owner account' : 'Sign in' }} }
+            @else { {{ mode() === 'create' ? 'Continue' : mode() === 'owner' ? 'Create owner account' : 'Sign in' }} }
           </button>
           @if (mode() === 'signin') {
             <button class="p-link" style="display:block;margin:14px auto 0" (click)="switch('forgot')" data-testid="forgot-link">Forgot password?</button>
@@ -266,6 +283,42 @@ export class StaffSignInPage implements OnInit, OnDestroy {
       this.busy.set(false);
     }
   }
+  /** Sign-up step 1: email a code to the address being used */
+  async sendSignupCode() {
+    this.error.set('');
+    if (!this.f.name.trim()) return this.error.set('Enter your full name');
+    this.busy.set(true);
+    try {
+      const r = await this.auth.resetCode(this.f.email);
+      this.sentTo.set(r.to);
+      this.devCode.set(r.dev_code ?? null);
+      this.code = '';
+      this.mode.set('verify');
+      this.wait.set(60);
+      clearInterval(this.timer);
+      this.timer = setInterval(() => this.wait.update((w) => (w > 0 ? w - 1 : 0)), 1000);
+    } catch (e) {
+      this.error.set(e instanceof Error ? e.message : String(e));
+    } finally {
+      this.busy.set(false);
+    }
+  }
+  /** Sign-up step 2: the code proves the email, then the request is made */
+  async verifyCreate() {
+    this.error.set('');
+    if (!/^\d{6}$/.test(this.code.trim())) return this.error.set('Enter the 6-digit code from the email');
+    this.busy.set(true);
+    try {
+      const s = await this.auth.signup({ ...this.f, email: this.sentTo(), photo: this.photo() }, this.code.trim());
+      this.pending.set(s);
+      clearInterval(this.timer);
+      this.mode.set('pending');
+    } catch (e) {
+      this.error.set(e instanceof Error ? e.message : String(e));
+    } finally {
+      this.busy.set(false);
+    }
+  }
   async doReset() {
     this.error.set('');
     if (!/^\d{6}$/.test(this.code.trim())) return this.error.set('Enter the 6-digit code from the email');
@@ -317,9 +370,7 @@ export class StaffSignInPage implements OnInit, OnDestroy {
     this.busy.set(true);
     try {
       if (this.mode() === 'create') {
-        const s = await this.auth.signup({ ...this.f, email: this.f.email.trim(), photo: this.photo() });
-        this.pending.set(s);
-        this.mode.set('pending');
+        await this.sendSignupCode();
       } else if (this.mode() === 'owner') {
         await this.auth.ownerSetup({ name: this.f.name, email: this.f.email.trim(), password: this.f.password });
         this.ui.toast('Owner account ready');

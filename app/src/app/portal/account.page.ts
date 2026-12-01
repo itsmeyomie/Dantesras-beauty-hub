@@ -8,11 +8,12 @@ import { KshPipe, Ui } from '../core/ui';
 import { PortalService } from './portal.service';
 import { PortalTabsComponent } from './portal-tabs.component';
 import { InstallService } from '../core/install.service';
+import { DevicesComponent } from '../core/devices.component';
 
 @Component({
   selector: 'app-portal-account',
   host: { class: 'portal' },
-  imports: [FormsModule, RouterLink, KshPipe, IonHeader, IonToolbar, IonTitle, IonContent, IonIcon, PortalTabsComponent],
+  imports: [FormsModule, RouterLink, KshPipe, IonHeader, IonToolbar, IonTitle, IonContent, IonIcon, PortalTabsComponent, DevicesComponent],
   template: `
     <ion-header><ion-toolbar><ion-title>Account</ion-title></ion-toolbar></ion-header>
     <ion-content>
@@ -30,10 +31,26 @@ import { InstallService } from '../core/install.service';
           <div class="p-h2">Your details</div>
           <label class="p-field"><span>Full name</span><input class="p-input" [(ngModel)]="f.name" data-testid="acc-name" /></label>
           <label class="p-field"><span>Phone (M-Pesa)</span><input class="p-input" type="tel" inputmode="tel" [(ngModel)]="f.phone" /></label>
-          <label class="p-field"><span>Email</span><input class="p-input" type="email" inputmode="email" [(ngModel)]="f.email" /></label>
+          <div class="p-field"><span>Email</span>
+            <div class="p-row" style="gap:8px"><div class="p-input" style="flex:1;overflow-wrap:anywhere" data-testid="acc-email">{{ me.email || 'No email yet' }}</div>
+              <button class="p-btn small ghost" type="button" (click)="emailOpen.set(!emailOpen())" data-testid="acc-email-change">{{ me.email ? 'Change' : 'Add' }}</button></div></div>
+          @if (emailOpen()) {
+            <div class="p-card" data-testid="acc-email-box">
+              <label class="p-field"><span>New email</span><input class="p-input" type="email" inputmode="email" [(ngModel)]="newEmail" data-testid="acc-new-email" /></label>
+              @if (devCode()) { <div class="p-note sim" data-testid="acc-dev-code">Test mode – no email was sent. Your code is <strong>{{ devCode() }}</strong></div> }
+              @if (emailSent()) {
+                <label class="p-field"><span>6-digit code sent to {{ newEmail }}</span>
+                  <input class="p-input p-code" inputmode="numeric" maxlength="6" [(ngModel)]="emailCode" data-testid="acc-email-code" /></label>
+                <button class="p-btn block" (click)="confirmEmail()" [disabled]="busy()" data-testid="acc-email-confirm">Confirm new email</button>
+              } @else {
+                <button class="p-btn block" (click)="sendEmailCode()" [disabled]="busy()" data-testid="acc-email-send">Send code</button>
+              }
+            </div>
+          }
           <label class="p-field"><span>Area / estate</span><input class="p-input" [(ngModel)]="f.area" placeholder="e.g. Kamakis, Membley" /></label>
           @if (error()) { <div class="p-error">{{ error() }}</div> }
           <button class="p-btn block" (click)="save()" [disabled]="busy()" data-testid="acc-save">Save</button>
+          <app-devices kind="client" [token]="p.token()" />
           <button class="p-btn block ghost" style="margin-top:10px" (click)="signOut()" data-testid="acc-signout"><ion-icon name="log-out-outline"></ion-icon>Sign out</button>
         } @else {
           <div class="p-empty">
@@ -72,6 +89,41 @@ export class PortalAccountPage implements ViewWillEnter {
   readonly busy = signal(false);
   readonly error = signal('');
   f = { name: '', phone: '', email: '', area: '' };
+  readonly emailOpen = signal(false);
+  readonly emailSent = signal(false);
+  readonly devCode = signal<string | null>(null);
+  newEmail = '';
+  emailCode = '';
+  async sendEmailCode() {
+    this.error.set('');
+    this.busy.set(true);
+    try {
+      const r = await this.p.changeEmailCode(this.newEmail);
+      this.devCode.set(r.dev_code ?? null);
+      this.emailCode = '';
+      this.emailSent.set(true);
+    } catch (e) {
+      this.error.set(e instanceof Error ? e.message : String(e));
+    } finally {
+      this.busy.set(false);
+    }
+  }
+  async confirmEmail() {
+    this.error.set('');
+    this.busy.set(true);
+    try {
+      await this.p.changeEmail(this.newEmail, this.emailCode.trim());
+      this.ui.toast('Email changed');
+      this.emailOpen.set(false);
+      this.emailSent.set(false);
+      this.devCode.set(null);
+      this.f.email = this.p.me()?.email ?? '';
+    } catch (e) {
+      this.error.set(e instanceof Error ? e.message : String(e));
+    } finally {
+      this.busy.set(false);
+    }
+  }
 
   constructor() {
     addIcons({ logOutOutline, personCircleOutline, briefcaseOutline });

@@ -1,4 +1,5 @@
 import { AttSummary, Attendance, CoursePhase } from '../core/models';
+import { deviceLabel } from '../core/devices.component';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { environment } from '../../environments/environment';
@@ -178,6 +179,7 @@ export class PortalService {
   private async startSession(r: { token: string; is_new: boolean }): Promise<{ is_new: boolean }> {
     this.token.set(r.token);
     writeStore(TOKEN_KEY, r.token);
+    void this.call('session_label', { p_kind: 'client', p_token: r.token, p_device: deviceLabel() }).catch(() => undefined);
     await this.loadMe();
     return { is_new: r.is_new };
   }
@@ -187,6 +189,16 @@ export class PortalService {
     this.me.set(me);
     void this.notify.register('client', this.token()!);
     return me;
+  }
+  /** Change (or add) the email: a 6-digit code goes to the NEW address first. */
+  async changeEmailCode(email: string): Promise<{ to: string; dev_code?: string }> {
+    return this.requestEmailCode(email);
+  }
+  async changeEmail(email: string, code: string) {
+    const address = email.trim().toLowerCase();
+    this.me.set(this.simulatedSignIn
+      ? await this.authed<Me>('portal_change_email_test', { p_email: address, p_code: code })
+      : await this.data.authChangeClientEmail<Me>(this.token()!, address, code));
   }
   async updateProfile(p: Partial<Me>) {
     this.me.set(await this.authed<Me>('portal_update_profile', { p }));

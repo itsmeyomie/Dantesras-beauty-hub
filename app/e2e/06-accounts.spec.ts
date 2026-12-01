@@ -37,6 +37,10 @@ test('sign up with photo → pending → owner approves as receptionist → can 
   await v.locator('[data-role="stylist"]').click();
   await v.getByTestId('su-specialty').fill('Pedicure');
   await v.getByTestId('su-submit').click();
+  // the email is confirmed with a code first (test mode shows it on screen)
+  const dev = await v.getByTestId('su-dev-code').locator('strong').textContent();
+  await v.getByTestId('su-code').fill(dev!.trim());
+  await v.getByTestId('su-verify').click();
   await expect(v.getByTestId('pending-badge')).toBeVisible();
   await expect(v.getByText('Waiting')).toBeVisible();
 

@@ -1,6 +1,7 @@
 import { Injectable, computed, effect, inject, signal } from '@angular/core';
 import { DataService } from './data.service';
 import { NotifyService } from './notify.service';
+import { deviceLabel } from './devices.component';
 import { environment } from '../../environments/environment';
 
 /** Built-in roles; the owner can also create others (e.g. finisher). */
@@ -143,13 +144,18 @@ export class StaffAuthService {
       this.token.set(r.token);
       write(r.token);
       void this.notify.register('staff', r.token);
+      void this.call('session_label', { p_kind: 'staff', p_token: r.token, p_device: deviceLabel() }).catch(() => undefined);
       void this.data.loadReference().catch(() => undefined); // the app opened signed out: load the team now
       void this.checkDev();
     }
     return r.status;
   }
-  signup(p: { name: string; email: string; phone: string; password: string; role: string; specialty: string; photo: string | null }) {
-    return this.call<StaffMe>('staff_signup', { p });
+  /** Create an account request. The email is confirmed with the 6-digit code from resetCode(). */
+  signup(p: { name: string; email: string; phone: string; password: string; role: string; specialty: string; photo: string | null }, code: string) {
+    const email = p.email.trim().toLowerCase();
+    return environment.simulateSignIn
+      ? this.call<StaffMe>('staff_signup_test_code', { p: { ...p, email }, p_code: code })
+      : this.data.authStaffSignup<StaffMe>(email, code, { ...p, email });
   }
   // ---------- forgot password (code by email) ----------
   /** Email a 6-digit code. Test mode: the code comes back to show on screen. */
