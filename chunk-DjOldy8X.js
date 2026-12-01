@@ -1,0 +1,1 @@
+import{m as $}from"./main-UOADFOYS.js";var t=$(`Browser`,{web:()=>import(`./chunk-CGvRjcwu.js`).then(e=>new e.BrowserWeb)});export{t as Browser};
