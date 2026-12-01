@@ -1,1 +1,0 @@
-import{S as $}from"./main-LFZXDJSX.js";var o=$(`App`,{web:()=>import(`./chunk-Dwf6pyR8.js`).then(e=>new e.AppWeb)});export{o as App};

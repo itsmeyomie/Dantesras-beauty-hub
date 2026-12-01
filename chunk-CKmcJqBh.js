@@ -1,0 +1,1 @@
+import{S as $}from"./main-AKWB2DQV.js";var t=$(`Browser`,{web:()=>import(`./chunk-DiBNtJth.js`).then(e=>new e.BrowserWeb)});export{t as Browser};
