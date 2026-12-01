@@ -30,7 +30,7 @@ import { Ui, dayRange, startOfDay } from '../core/ui';
               } @else {
                 @if (finishers().length) { <div class="p-h2" style="margin-top:4px">Main stylist</div> }
                 @for (m of mains(); track m.staff.id) {
-                  <button class="p-assign {{ m.state }}" [class.on]="picked().includes(m.staff.id)" (click)="toggle(m.staff.id)"
+                  <button class="p-assign {{ m.state }}" [class.on]="picked().includes(m.staff.id)" [disabled]="(m.state === 'off' || m.state === 'away') && !picked().includes(m.staff.id)" (click)="toggle(m.staff.id)"
                     [attr.data-testid]="'assign-' + m.staff.id" [attr.data-state]="m.state">
                     <span class="ph">@if (m.staff.photo) { <img [src]="m.staff.photo" alt="" /> } @else { {{ m.staff.name.charAt(0) }} }</span>
                     <span class="p-spacer"><b>{{ m.staff.name }}</b>
@@ -42,7 +42,7 @@ import { Ui, dayRange, startOfDay } from '../core/ui';
                 @if (finishers().length) {
                   <div class="p-h2">Finisher <span class="p-muted p-small" style="font-weight:400">· finishes the braids / work</span></div>
                   @for (m of finishers(); track m.staff.id) {
-                    <button class="p-assign {{ m.state }}" [class.on]="finisher() === m.staff.id" (click)="toggleFinisher(m.staff.id)"
+                    <button class="p-assign {{ m.state }}" [class.on]="finisher() === m.staff.id" [disabled]="(m.state === 'off' || m.state === 'away') && finisher() !== m.staff.id" (click)="toggleFinisher(m.staff.id)"
                       [attr.data-testid]="'finisher-' + m.staff.id" [attr.data-state]="m.state">
                       <span class="ph">@if (m.staff.photo) { <img [src]="m.staff.photo" alt="" /> } @else { {{ m.staff.name.charAt(0) }} }</span>
                       <span class="p-spacer"><b>{{ m.staff.name }}</b>
@@ -88,12 +88,12 @@ export class AssignSheetComponent {
     return b?.scheduled_at ? new Date(b.scheduled_at).getTime() : Date.now();
   });
   private readonly team = computed(() =>
-    teamAt(this.data.staff(), this.around(), this.start(), this.minutes(), this.booking()?.id, Date.now(), this.data.roles()));
+    teamAt(this.data.staff(), this.around(), this.start(), this.minutes(), this.booking()?.id, Date.now(), this.data.roles(), this.data.staffOff(), this.data.staffAway()));
   readonly mains = computed(() => this.team().filter((m) => isMain(m.staff, this.data.roles())));
   readonly finishers = computed(() => this.team().filter((m) => isFinisher(m.staff, this.data.roles())));
   readonly clash = computed(() => {
     const chosen = [...this.picked(), this.finisher()];
-    return this.team().filter((m) => m.state !== 'free' && chosen.includes(m.staff.id)).map((m) => m.staff.name.split(' ')[0]);
+    return this.team().filter((m) => m.state !== 'free' && m.state !== 'off' && m.state !== 'away' && chosen.includes(m.staff.id)).map((m) => m.staff.name.split(' ')[0]);
   });
   private first = (id: string | null) => this.data.staff().find((s) => s.id === id)?.name.split(' ')[0] ?? '';
 

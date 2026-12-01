@@ -408,6 +408,9 @@ textarea.p-input { min-height: 84px; resize: vertical; }
   background: var(--p-maroon); color: var(--p-gold-soft); font: 700 1.2rem 'Playfair Display', serif; box-shadow: 0 0 0 3px #fff, 0 0 0 6px var(--ring, #2e8b57); }
 .p-team-m .ph img, .p-assign .ph img { width: 100%; height: 100%; object-fit: cover; }
 .p-team-m.busy, .p-assign.busy { --ring: #c9a227; }
+.p-team-m.off, .p-assign.off, .p-team-m.away, .p-assign.away { --ring: #b9b2a8; opacity: .6; }
+.p-team-m.away .s { color: #6b645b; }
+.p-team-m.off .s { color: #6b645b; }
 .p-team-m.chair, .p-assign.chair { --ring: #9b1c1c; }
 .p-team-m .n { display: block; font-weight: 600; font-size: .8rem; margin-top: 9px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .p-team-m .s { display: block; font-size: .66rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: #1e6b34; }

@@ -1,7 +1,7 @@
-import { Booking, Staff, StaffRoleDef } from './models';
+import { Booking, Staff, StaffAway, StaffOff, StaffRoleDef } from './models';
 
 /** Who is free and who is occupied – for the owner, manager and front desk when giving out work. */
-export type TeamState = 'chair' | 'busy' | 'free';
+export type TeamState = 'chair' | 'busy' | 'free' | 'off' | 'away';
 export interface TeamMember {
   staff: Staff;
   state: TeamState;
@@ -46,11 +46,31 @@ function mine(bookings: Booking[], id: string) {
 }
 const sortByTime = (list: Booking[]) =>
   [...list].sort((a, b) => (span(a)?.[0] ?? 0) - (span(b)?.[0] ?? 0));
-const ORDER: Record<TeamState, number> = { free: 0, busy: 1, chair: 2 };
+const ORDER: Record<TeamState, number> = { free: 0, busy: 1, chair: 2, away: 3, off: 4 };
+/** the Away window that covers [from, to) for this person, if any */
+export function awayAt(aways: StaffAway[], staffId: string, from: number, to: number): StaffAway | null {
+  return aways.find((a) => a.staff_id === staffId && new Date(a.starts_at).getTime() < to && new Date(a.ends_at).getTime() > from) ?? null;
+}
+const awayLabel = (a: StaffAway, now: number) =>
+  a.emergency ? 'Left for the day' : (new Date(a.starts_at).getTime() > now ? `Away ${hhmm(new Date(a.starts_at).getTime())}–${hhmm(new Date(a.ends_at).getTime())}` : `Away until ${hhmm(new Date(a.ends_at).getTime())}`);
+/** Kenya date (YYYY-MM-DD) of a moment */
+export const nairobiDay = (ms: number) => new Date(ms).toLocaleDateString('en-CA', { timeZone: 'Africa/Nairobi' });
+/** the days-off entry that covers this person on this date, if any */
+export function offOn(offs: StaffOff[], staffId: string, day: string): StaffOff | null {
+  return offs.find((o) => o.staff_id === staffId && day >= o.from_date && day <= o.to_date) ?? null;
+}
+const dayLabel = (iso: string) => new Date(iso + 'T12:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
+/** "Off today", "Off until 5 Dec" */
+export const offLabel = (o: StaffOff, day: string) => (o.to_date <= day ? 'Off today' : 'Off until ' + dayLabel(o.to_date));
 
 /** The team right now: in the chair, booked at this moment, or free (with their next client). */
-export function teamNow(staff: Staff[], bookings: Booking[], now = Date.now(), roles: StaffRoleDef[] = []): TeamMember[] {
+export function teamNow(staff: Staff[], bookings: Booking[], now = Date.now(), roles: StaffRoleDef[] = [], offs: StaffOff[] = [], aways: StaffAway[] = []): TeamMember[] {
+  const today = nairobiDay(now);
   return serving(staff, roles).map((s) => {
+    const off = offOn(offs, s.id, today);
+    if (off) return { staff: s, state: 'off' as TeamState, with: null, next: null, day: sortByTime(mine(bookings, s.id)), label: offLabel(off, today), finisher: isFinisher(s, roles) && !isMain(s, roles) };
+    const away = awayAt(aways, s.id, now, now + 1);
+    if (away) return { staff: s, state: 'away' as TeamState, with: null, next: null, day: sortByTime(mine(bookings, s.id)), label: awayLabel(away, now), finisher: isFinisher(s, roles) && !isMain(s, roles) };
     const list = sortByTime(mine(bookings, s.id));
     const chair = list.find((b) => b.status === 'in_progress') ?? null;
     const busy = chair ?? list.find((b) => { const t = span(b, now); return !!t && t[0] <= now && t[1] > now; }) ?? null;
@@ -65,9 +85,14 @@ export function teamNow(staff: Staff[], bookings: Booking[], now = Date.now(), r
 }
 
 /** The team at a given time slot: who is free for [start, start + minutes). */
-export function teamAt(staff: Staff[], bookings: Booking[], start: number, minutes: number, ignoreId?: string, now = Date.now(), roles: StaffRoleDef[] = []): TeamMember[] {
+export function teamAt(staff: Staff[], bookings: Booking[], start: number, minutes: number, ignoreId?: string, now = Date.now(), roles: StaffRoleDef[] = [], offs: StaffOff[] = [], aways: StaffAway[] = []): TeamMember[] {
   const end = start + minutes * 60000;
+  const day = nairobiDay(start);
   return serving(staff, roles).map((s) => {
+    const off = offOn(offs, s.id, day);
+    if (off) return { staff: s, state: 'off' as TeamState, with: null, next: null, day: sortByTime(mine(bookings, s.id).filter((b) => b.id !== ignoreId)), label: offLabel(off, day), finisher: isFinisher(s, roles) && !isMain(s, roles) };
+    const away = awayAt(aways, s.id, start, end);
+    if (away) return { staff: s, state: 'away' as TeamState, with: null, next: null, day: sortByTime(mine(bookings, s.id).filter((b) => b.id !== ignoreId)), label: awayLabel(away, now), finisher: isFinisher(s, roles) && !isMain(s, roles) };
     const list = sortByTime(mine(bookings, s.id).filter((b) => b.id !== ignoreId));
     const clash = list.find((b) => { const t = span(b, now); return !!t && t[0] < end && t[1] > start; }) ?? null;
     const state: TeamState = !clash ? 'free' : clash.status === 'in_progress' ? 'chair' : 'busy';

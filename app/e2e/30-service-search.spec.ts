@@ -20,17 +20,15 @@ test('search services at checkout: narrows the list, no match message, clear bri
   expect(all.length).toBeGreaterThan(5);
 
   await box.fill('knotless');
-  await page.waitForTimeout(400);
+  await expect.poll(async () => (await options()).length, { timeout: 15000 }).toBeLessThan(all.length);
   const some = await options();
   expect(some.length).toBeGreaterThan(0);
   expect(some.length).toBeLessThan(all.length);
   for (const t of some) expect(t.toLowerCase()).toContain('knotless');
 
   await box.fill('zzzz nothing');
-  await page.waitForTimeout(400);
-  expect(await options()).toEqual(['No service matches']);
+  await expect.poll(options, { timeout: 15000 }).toEqual(['No service matches']);
 
   await box.fill('');
-  await page.waitForTimeout(400);
-  expect((await options()).length).toBe(all.length);
+  await expect.poll(async () => (await options()).length, { timeout: 15000 }).toBe(all.length);
 });

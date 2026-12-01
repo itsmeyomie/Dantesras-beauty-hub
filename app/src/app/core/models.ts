@@ -20,6 +20,10 @@ export interface Staff {
   basic_salary: number; payout_schedule: 'daily' | 'weekly' | 'biweekly' | 'monthly'; active: boolean;
   photo?: string | null; specialty?: string | null;
 }
+/** Days a staff member is off (inclusive dates, YYYY-MM-DD). */
+export interface StaffOff { id: string; staff_id: string; from_date: string; to_date: string; note: string | null; }
+/** A few hours away (or an emergency): a time window. */
+export interface StaffAway { id: string; staff_id: string; starts_at: string; ends_at: string; note: string | null; emergency: boolean; }
 /** A job / role. The owner creates them and picks the screens each one can open. */
 export interface StaffRoleDef {
   key: string; name: string; areas: string[]; serves: boolean; finishes: boolean; built_in: boolean; sort: number;

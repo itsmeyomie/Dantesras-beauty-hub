@@ -241,7 +241,7 @@ export class PortalService {
   }
   /** Each stylist, free or busy at this exact time */
   stylistsAt(date: string, time: string) {
-    return this.call<{ id: string; name: string; free: boolean; photo?: string | null; specialty?: string | null }[]>('portal_stylists_at', { p_date: date, p_time: time });
+    return this.call<{ id: string; name: string; free: boolean; off?: boolean; away?: boolean; photo?: string | null; specialty?: string | null }[]>('portal_stylists_at', { p_date: date, p_time: time });
   }
   requestBooking(d: Draft) {
     return this.authed<{ id: string; total: number; deposit: number }>('portal_request_booking', {

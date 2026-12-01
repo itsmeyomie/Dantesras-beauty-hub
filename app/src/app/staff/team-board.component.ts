@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { Component, computed, inject, input, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, input, signal } from '@angular/core';
 import { DataService } from '../core/data.service';
 import { Booking } from '../core/models';
 import { TeamMember, clientName, teamNow } from '../core/team';
@@ -13,7 +13,9 @@ import { TeamMember, clientName, teamNow } from '../core/team';
       <div class="p-row">
         <div class="p-kicker p-spacer">Team now</div>
         <span class="p-badge ok" data-testid="team-free">{{ free() }} free</span>
-        <span class="p-badge bad" data-testid="team-busy">{{ team().length - free() }} occupied</span>
+        <span class="p-badge bad" data-testid="team-busy">{{ occupied() }} occupied</span>
+        @if (off() > 0) { <span class="p-badge" data-testid="team-off">{{ off() }} off</span> }
+        @if (away() > 0) { <span class="p-badge" data-testid="team-away">{{ away() }} away</span> }
       </div>
       <div class="p-team">
         @for (m of team(); track m.staff.id) {
@@ -22,7 +24,7 @@ import { TeamMember, clientName, teamNow } from '../core/team';
             <span class="ph">@if (m.staff.photo) { <img [src]="m.staff.photo" alt="" /> } @else { {{ m.staff.name.charAt(0) }} }</span>
             <span class="n">{{ m.staff.name.split(' ')[0] }}</span>
             @if (m.finisher) { <span class="f">Finisher</span> }
-            <span class="s">{{ m.state === 'free' ? 'Free' : m.state === 'chair' ? 'In chair' : 'Booked' }}</span>
+            <span class="s">{{ m.state === 'free' ? 'Free' : m.state === 'chair' ? 'In chair' : m.state === 'off' ? 'Off' : m.state === 'away' ? 'Away' : 'Booked' }}</span>
           </button>
         } @empty { <div class="p-muted p-small">No active stylists yet.</div> }
       </div>
@@ -38,17 +40,23 @@ import { TeamMember, clientName, teamNow } from '../core/team';
     </div>
   `,
 })
-export class TeamBoardComponent {
+export class TeamBoardComponent implements OnInit {
   private data = inject(DataService);
   /** today's bookings and the walk-in queue */
   readonly bookings = input<Booking[]>([]);
   /** current time; pass a ticking signal so the board refreshes */
   readonly now = input<number>(Date.now());
   readonly open = signal<string | null>(null);
-  readonly team = computed(() => teamNow(this.data.staff(), this.bookings(), this.now(), this.data.roles()));
+  readonly team = computed(() => teamNow(this.data.staff(), this.bookings(), this.now(), this.data.roles(), this.data.staffOff(), this.data.staffAway()));
   readonly free = computed(() => this.team().filter((m) => m.state === 'free').length);
+  readonly off = computed(() => this.team().filter((m) => m.state === 'off').length);
+  readonly away = computed(() => this.team().filter((m) => m.state === 'away').length);
+  readonly occupied = computed(() => this.team().filter((m) => m.state === 'busy' || m.state === 'chair').length);
   readonly selected = computed(() => this.team().find((m) => m.staff.id === this.open()) ?? null);
   name = clientName;
+  ngOnInit() {
+    void this.data.refreshStaffOff(); // who is off today
+  }
 
   toggle(m: TeamMember) {
     this.open.update((id) => (id === m.staff.id ? null : m.staff.id));

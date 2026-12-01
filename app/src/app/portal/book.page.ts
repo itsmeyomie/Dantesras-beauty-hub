@@ -169,9 +169,9 @@ type Step = 1 | 2 | 3 | 4 | 5 | 6 | 7;
                   <div class="n">Any stylist</div><div class="r">First free</div>
                 </button>
                 @for (s of list; track s.id; let i = $index) {
-                  <button class="p-st" [class.on]="d().staff_id === s.id" [disabled]="!s.free" (click)="set('staff_id', s.id)" [attr.data-stylist]="s.name">
+                  <button class="p-st" [class.on]="d().staff_id === s.id" [disabled]="!s.free" (click)="set('staff_id', s.id)" [attr.data-off]="s.off ? 1 : null" [attr.data-stylist]="s.name">
                     <div class="fl" [style.--c]="flowerColor(i)">@if (s.photo) { <img [src]="s.photo" [alt]="s.name" /> } @else { <b>{{ initials(s.name) }}</b> }</div>
-                    <span class="state" [class.busy]="!s.free">{{ s.free ? 'Free' : 'Busy' }}</span>
+                    <span class="state" [class.busy]="!s.free">{{ s.free ? 'Free' : s.off ? 'Off' : s.away ? 'Away' : 'Busy' }}</span>
                     <div class="n">{{ s.name }}</div><div class="r">{{ s.specialty || 'Stylist' }}</div>
                   </button>
                 }
@@ -272,7 +272,7 @@ export class PortalBookPage implements ViewWillEnter {
   /** "Any time" pill open → exact time box */
   readonly anyTime = signal(false);
   /** stylists with free / busy at the chosen time */
-  readonly stylists = signal<{ id: string; name: string; free: boolean; photo?: string | null; specialty?: string | null }[] | null>(null);
+  readonly stylists = signal<{ id: string; name: string; free: boolean; off?: boolean; away?: boolean; photo?: string | null; specialty?: string | null }[] | null>(null);
   readonly today = ymd(new Date());
   private monthShown = '';
   private checkSeq = 0;

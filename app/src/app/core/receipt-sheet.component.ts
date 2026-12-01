@@ -7,11 +7,12 @@ import { DataService } from './data.service';
 import { methodLabel } from './models';
 import { Receipt, SALON, printReceipt, savePdf, sendWhatsApp } from './receipt';
 import { KshPipe, Ui } from './ui';
+import { PayEditSheetComponent } from './pay-edit-sheet.component';
 
 /** A sale's receipt in a pop-up: preview plus PDF, WhatsApp and Print. Open it with [saleId]; empty closes it. */
 @Component({
   selector: 'app-receipt-sheet',
-  imports: [DatePipe, KshPipe, IonModal, IonHeader, IonToolbar, IonTitle, IonButtons, IonButton, IonContent, IonIcon],
+  imports: [DatePipe, KshPipe, IonModal, IonHeader, IonToolbar, IonTitle, IonButtons, IonButton, IonContent, IonIcon, PayEditSheetComponent],
   template: `
     <ion-modal [isOpen]="!!saleId()" (didDismiss)="closed.emit()">
       <ng-template>
@@ -52,7 +53,9 @@ import { KshPipe, Ui } from './ui';
               <ion-button expand="block" (click)="pdf(r)" [disabled]="busy()" data-testid="receipt-pdf"><ion-icon slot="start" name="document-text-outline"></ion-icon>PDF</ion-button>
               <ion-button expand="block" color="success" (click)="wa(r)" [disabled]="busy()" data-testid="receipt-whatsapp"><ion-icon slot="start" name="logo-whatsapp"></ion-icon>WhatsApp</ion-button>
               <ion-button expand="block" fill="outline" (click)="print(r)" [disabled]="busy()" data-testid="receipt-print"><ion-icon slot="start" name="print-outline"></ion-icon>Print</ion-button>
+              @if (r.status !== 'void') { <ion-button expand="block" fill="clear" (click)="editPay.set(r.id)" data-testid="receipt-edit-pay">Edit amounts (fix a mistake)</ion-button> }
             </div>
+            <app-pay-edit-sheet [saleId]="editPay()" (closed)="editPay.set(null)" />
           } @else {
             <p class="muted">Loading the receipt…</p>
           }
@@ -81,6 +84,7 @@ export class ReceiptSheetComponent {
   readonly closed = output<void>();
   readonly r = signal<Receipt | null>(null);
   readonly busy = signal(false);
+  readonly editPay = signal<string | null>(null);
   readonly salon = SALON;
   readonly label = methodLabel;
 

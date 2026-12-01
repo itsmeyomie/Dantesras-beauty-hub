@@ -146,6 +146,7 @@ export class StaffAuthService {
       void this.notify.register('staff', r.token);
       void this.call('session_label', { p_kind: 'staff', p_token: r.token, p_device: deviceLabel() }).catch(() => undefined);
       void this.data.loadReference().catch(() => undefined); // the app opened signed out: load the team now
+      void this.data.refreshStaffOff();
       void this.checkDev();
     }
     return r.status;
@@ -191,6 +192,7 @@ export class StaffAuthService {
       this.me.set(await this.authed<StaffMe>('staff_me'));
       void this.notify.register('staff', this.token()!);
       void this.checkDev();
+      void this.data.refreshStaffOff();
       return true;
     } catch (e) {
       // paused by the developer: stay signed in, so Resume brings everyone straight back

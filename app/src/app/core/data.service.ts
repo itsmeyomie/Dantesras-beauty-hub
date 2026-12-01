@@ -3,7 +3,7 @@ import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import { environment } from '../../environments/environment';
 import {
   Booking, BookingService, BookingStatus, Category, Client, Course, Debt, OutsideBuy, PaymentInput, Product, Report,
-  AttDay, AttDaySheet, AttSumRow, AttSummary, Attendance, CoursePhase, SchoolBooking, Service, Staff, StaffBalance, StaffRoleDef, Student, Variant,
+  AttDay, AttDaySheet, AttSumRow, AttSummary, Attendance, CoursePhase, SchoolBooking, Service, Staff, StaffAway, StaffBalance, StaffOff, StaffRoleDef, Student, Variant,
 } from './models';
 
 /** Adds the staff sign-in token (saved by StaffAuthService) to every database request. */
@@ -38,6 +38,10 @@ export class DataService {
 
   /** Shared reference data, loaded once and refreshed after edits. */
   readonly staff = signal<Staff[]>([]);
+  /** who is off (current and coming days) – staff only */
+  readonly staffOff = signal<StaffOff[]>([]);
+  /** who is away for a few hours (current and coming) – staff only */
+  readonly staffAway = signal<StaffAway[]>([]);
   readonly roles = signal<StaffRoleDef[]>([]);
   readonly categories = signal<Category[]>([]);
   readonly services = signal<Service[]>([]);
@@ -176,6 +180,44 @@ export class DataService {
     const [staff, roles] = await Promise.all([this.run<Staff[]>(this.db.from('staff').select(STAFF_COLUMNS).order('name')), this.loadRoles()]);
     this.roles.set(roles);
     this.staff.set(staff);
+    void this.refreshStaffOff();
+  }
+  /** Days off: refresh the list (signed-in staff only; nothing happens for clients). */
+  async refreshStaffOff(): Promise<void> {
+    try {
+      const [off, away] = await Promise.all([this.rpc<StaffOff[]>('staff_off_list', {}), this.rpc<StaffAway[]>('staff_away_list', {})]);
+      this.staffOff.set(off);
+      this.staffAway.set(away);
+    } catch { /* not signed in as staff */ }
+  }
+  async awayCheck(staffId: string): Promise<string[]> {
+    return (await this.rpc<{ in_chair: string[] }>('staff_away_check', { p_staff: staffId })).in_chair;
+  }
+  async markAway(staffId: string, from: string | null, until: string | null, note: string, emergency: boolean) {
+    const r = await this.rpc<{ id: string; bookings: number; in_chair: number }>('staff_away_set', { p_staff: staffId, p_from: from, p_until: until, p_note: note || null, p_emergency: emergency });
+    await this.refreshStaffOff();
+    return r;
+  }
+  async awayBack(id: string): Promise<void> {
+    await this.rpc('staff_away_back', { p_id: id });
+    await this.refreshStaffOff();
+  }
+  async offBack(id: string): Promise<void> {
+    await this.rpc('staff_off_back', { p_id: id });
+    await this.refreshStaffOff();
+  }
+  async offUpdate(id: string, to: string, note: string): Promise<void> {
+    await this.rpc('staff_off_update', { p_id: id, p_to: to, p_note: note || null });
+    await this.refreshStaffOff();
+  }
+  async markOff(staffId: string, from: string, to: string, note: string): Promise<{ id: string; bookings: number }> {
+    const r = await this.rpc<{ id: string; bookings: number }>('staff_off_set', { p_staff: staffId, p_from: from, p_to: to, p_note: note || null });
+    await this.refreshStaffOff();
+    return r;
+  }
+  async removeOff(id: string): Promise<void> {
+    await this.rpc('staff_off_remove', { p_id: id });
+    await this.refreshStaffOff();
   }
   async loadReference(): Promise<void> {
     this.staffLoadedAt = Date.now();

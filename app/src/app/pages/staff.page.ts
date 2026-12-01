@@ -10,13 +10,14 @@ import { DataService } from '../core/data.service';
 import { Staff, StaffBalance } from '../core/models';
 import { NotConfiguredComponent } from '../core/not-configured.component';
 import { PayBreakdownComponent } from '../core/pay-breakdown.component';
+import { TimeOffComponent } from '../core/time-off.component';
 import { KshPipe, Ui, addDays, startOfDay } from '../core/ui';
 
 type Period = 'today' | 'week' | 'biweek' | 'month';
 
 @Component({
   selector: 'app-staff',
-  imports: [FormsModule, KshPipe, IonHeader, IonToolbar, IonButtons, IonMenuButton, IonTitle, IonContent, IonButton, IonIcon, IonModal, IonItem, IonInput, IonSelect, IonSelectOption, IonToggle, IonSegment, IonSegmentButton, IonLabel, NotConfiguredComponent, PayBreakdownComponent],
+  imports: [FormsModule, KshPipe, IonHeader, IonToolbar, IonButtons, IonMenuButton, IonTitle, IonContent, IonButton, IonIcon, IonModal, IonItem, IonInput, IonSelect, IonSelectOption, IonToggle, IonSegment, IonSegmentButton, IonLabel, NotConfiguredComponent, PayBreakdownComponent, TimeOffComponent],
   template: `
     <ion-header><ion-toolbar>
       <ion-buttons slot="start"><ion-menu-button></ion-menu-button></ion-buttons>
@@ -107,6 +108,7 @@ type Period = 'today' | 'week' | 'biweek' | 'month';
               <div class="card stat"><div class="label">Jobs</div><div class="value">{{ jobs() }}</div></div>
               <div class="card stat"><div class="label">Unpaid (all time)</div><div class="value maroon">{{ selected()?.unpaid | ksh }}</div></div>
             </div>
+            <app-time-off [staffId]="selected()!.staff_id" [self]="false" />
             <div class="section-title">Pay, jobs and payments</div>
             <app-pay-breakdown [staffId]="selected()!.staff_id" [name]="selected()!.name" [canPay]="true" [canAdjust]="data.owner()" (changed)="refreshSelected()" />
           </ion-content>

@@ -12,6 +12,7 @@ import { bookedForLater, checkIn } from '../core/checkin';
 import { Booking, CHANNELS, Channel, PaymentInput } from '../core/models';
 import { NotConfiguredComponent } from '../core/not-configured.component';
 import { ReceiptSheetComponent } from '../core/receipt-sheet.component';
+import { PayEditSheetComponent } from '../core/pay-edit-sheet.component';
 import { PaymentEntryComponent, paymentError } from '../core/payment-entry.component';
 import { ClientChoice, ClientPickerComponent, PickedService, ServicePickerComponent } from '../core/pickers.component';
 import { KshPipe, Ui, ageFrom } from '../core/ui';
@@ -25,7 +26,7 @@ interface Share { staff_id: string; share_pct: number; }
   selector: 'app-checkout',
   imports: [
     FormsModule, KshPipe, IonHeader, IonToolbar, IonButtons, IonMenuButton, IonTitle, IonContent, IonButton, IonIcon, IonItem,
-    IonInput, IonSelect, IonSelectOption, IonCheckbox, NotConfiguredComponent, ReceiptSheetComponent, ClientPickerComponent, ServicePickerComponent, PaymentEntryComponent,
+    IonInput, IonSelect, IonSelectOption, IonCheckbox, NotConfiguredComponent, ReceiptSheetComponent, PayEditSheetComponent, ClientPickerComponent, ServicePickerComponent, PaymentEntryComponent,
   ],
   template: `
     <ion-header><ion-toolbar>
@@ -40,7 +41,8 @@ interface Share { staff_id: string; share_pct: number; }
             <h2 class="maroon" style="margin-top:0">Sale recorded</h2>
             <p>Total {{ d.total | ksh }} · Paid {{ d.paid | ksh }}
               @if (d.balance > 0) { · <strong class="maroon">Debt {{ d.balance | ksh }}</strong> }</p>
-            <div style="margin:6px 0 12px"><ion-button color="success" (click)="receipt.set(d.saleId)" data-testid="co-receipt">Receipt: PDF, WhatsApp, print</ion-button></div>
+            <div style="margin:6px 0 12px"><ion-button color="success" (click)="receipt.set(d.saleId)" data-testid="co-receipt">Receipt: PDF, WhatsApp, print</ion-button>
+              <ion-button fill="outline" (click)="editPay.set(d.saleId)" data-testid="co-edit-pay">Edit amounts</ion-button></div>
             <ion-button (click)="reset()">New sale</ion-button>
             <ion-button fill="outline" (click)="router.navigate(['/bookings'])">Back to bookings</ion-button>
           </div>
@@ -171,6 +173,7 @@ interface Share { staff_id: string; share_pct: number; }
         }
       </div>
       <app-receipt-sheet [saleId]="receipt()" (closed)="receipt.set(null)" />
+      <app-pay-edit-sheet [saleId]="editPay()" (closed)="editPay.set(null)" />
     </ion-content>
   `,
   styles: `.totals td { border: 0; padding: 4px; } .pay-split { margin-top: 10px; }`,
@@ -191,6 +194,7 @@ export class CheckoutPage implements ViewWillEnter {
   readonly busy = signal(false);
   readonly done = signal<{ total: number; paid: number; balance: number; saleId: string } | null>(null);
   readonly receipt = signal<string | null>(null);
+  readonly editPay = signal<string | null>(null);
   readonly version = signal(0); // bumps when plain fields change, so computed totals refresh
 
   readonly activeStaff = computed(() => this.data.staff().filter((s) => s.active));
