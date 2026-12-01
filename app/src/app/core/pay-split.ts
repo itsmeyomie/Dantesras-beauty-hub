@@ -8,7 +8,7 @@ import { Service } from './models';
 export interface PayDefaults { salonFee: number; finisherFee: number; stylistFee: number; }
 export interface PaySplit { services: number; salonFee: number; finisherFee: number; stylist: number; ownerKeeps: number; salonKeeps: number; }
 /** amounts the owner sets for one job: the salon fee and each person's own amount */
-export interface PayChoice { salon_fee: number; people: Record<string, number | null>; }
+export interface PayChoice { salon_fee: number | null; people: Record<string, number | null>; }
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
 

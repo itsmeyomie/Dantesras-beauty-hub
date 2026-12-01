@@ -5,7 +5,7 @@ import { newPhone, signIn } from './portal-helpers';
 // Staff pay rule "fixed amounts": salon fee, finisher, main stylist (KSh) – the owner keeps the rest.
 // Settings defaults: salon 200, finisher 250, stylist 50% of the rest when a service has no stylist amount.
 //   1,600 (no amounts on the service) → salon 200, finisher 250, stylist 575, owner keeps 575.
-// Only the owner sees the split.
+// The owner sees the split and starts from the service amounts; everyone else types the amounts (see 29).
 
 const API = 'http://localhost:54329/rest/v1';
 const H = { Prefer: 'return=representation' };
@@ -145,7 +145,7 @@ test('owner types the amounts for one job; stylists and managers never see the s
   await loginAs(sp, request, 'stylist');
   await sp.goto(`/checkout?booking=${second.id}`);
   await expect(view(sp).getByText('Complete sale')).toBeVisible();
-  await expect(view(sp).getByTestId('pay-split')).toHaveCount(0);
+  await expect(view(sp).getByTestId('manual-note')).toBeVisible(); // she types the amounts herself (see 29)
   await ctx.close();
   const sty = await token(request, 'stylist');
   const r = await request.post(`${API}/rpc/checkout`, {
@@ -153,8 +153,7 @@ test('owner types the amounts for one job; stylists and managers never see the s
     data: { p: { booking_id: second.id, guest_name: 'x', channel: 'salon', discount: 0, items: [{ kind: 'service', name: 'Knotless', qty: 1, unit_price: 1600 }],
       staff: [{ staff_id: second.wanjiku, share_pct: 100 }], payments: [{ method: 'cash', amount: 1600 }], pay: { salon_fee: 0, people: { [second.wanjiku]: 1600 } } } },
   });
-  expect(r.ok()).toBeFalsy();
-  expect(await r.text()).toContain('Only the owner');
+  expect(r.ok(), await r.text()).toBeTruthy(); // whoever checks out types the amounts; the owner is alerted
 
   // manager: can't read the pay settings, the service amounts or a sale's split
   const man = await token(request, 'manager');

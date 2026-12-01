@@ -145,6 +145,8 @@ test('bought outside: on her bill at checkout, shop paid in the evening', async 
   await expect(co.getByTestId('outside-line')).toBeVisible();
   await expect(co.getByTestId('co-lines')).toContainText('Braids 1B');
   await expect(co.getByTestId('co-total')).toContainText('2,600');
+  await fill(co.getByTestId('pay-split'), 'My earnings (KSh)', '100'); // the stylist types the amounts now
+  await fill(co.getByTestId('pay-split'), 'Salon (KSh)', '0');
   await fill(co.locator('app-payment-entry').first(), 'Amount', '2600');
   await co.locator('ion-button').filter({ hasText: 'Complete sale' }).click();
   await expect(co.getByText('Sale recorded')).toBeVisible();

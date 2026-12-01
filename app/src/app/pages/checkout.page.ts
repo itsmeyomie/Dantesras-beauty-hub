@@ -88,10 +88,11 @@ interface Share { staff_id: string; share_pct: number; }
                 @if (mainIds().length > 1 || finisherIds().length > 1) {
                   <p class="muted small" data-testid="joint-note">Joint work: the stylist amount is shared equally between the stylists{{ finisherIds().length > 1 ? ', the finisher amount between the finishers' : '' }}.</p>
                 }
-                @if (feeRule() && canChoose() && serviceLines().length) {
+                @if (feeRule() && canChoose() && serviceLines().length && (!manual() || choice)) {
                   @let sp = split();
                   <div class="pay-split" data-testid="pay-split">
-                    <div class="section-title">Pay for this job</div>
+                    <div class="section-title">{{ manual() ? 'Split this sale before you record it' : 'Pay for this job' }}</div>
+                    @if (manual()) { <p class="muted small" style="margin:0 0 8px" data-testid="manual-note">Type what each person gets. The owner amount is the rest.</p> }
                     <table class="t totals"><tbody>
                       <tr><td>Services{{ discount > 0 ? ' (after discount)' : '' }}</td><td class="num">{{ sp.services | ksh }}</td></tr>
                       <tr><td>Salon fee</td><td class="num" data-testid="split-salon-fee">{{ sp.salonFee | ksh }}</td></tr>
@@ -105,12 +106,12 @@ interface Share { staff_id: string; share_pct: number; }
                     @if (canChoose()) {
                       @if (choice) {
                         <div class="form-grid">
-                          <ion-item lines="none" class="field"><ion-input label="Salon fee (KSh)" labelPlacement="stacked" type="number" min="0" [(ngModel)]="choice.salon_fee" data-testid="choice-salon-fee"></ion-input></ion-item>
+                          <ion-item lines="none" class="field"><ion-input [label]="manual() ? 'Salon (KSh)' : 'Salon fee (KSh)'" labelPlacement="stacked" type="number" min="0" [(ngModel)]="choice.salon_fee" data-testid="choice-salon-fee"></ion-input></ion-item>
                           @for (pp of crew(); track pp.id) {
-                            <ion-item lines="none" class="field"><ion-input [label]="pp.name + (pp.finisher ? ' – finisher' : ' – stylist') + ' (KSh)'" labelPlacement="stacked" type="number" min="0" [(ngModel)]="choice.people[pp.id]" [attr.data-testid]="'choice-person-' + pp.id"></ion-input></ion-item>
+                            <ion-item lines="none" class="field"><ion-input [label]="personLabel(pp)" labelPlacement="stacked" type="number" min="0" [(ngModel)]="choice.people[pp.id]" [attr.data-testid]="'choice-person-' + pp.id"></ion-input></ion-item>
                           }
                         </div>
-                        <ion-button size="small" fill="clear" (click)="choice = null" data-testid="choice-reset">Use the normal amounts</ion-button>
+                        @if (!manual()) { <ion-button size="small" fill="clear" (click)="choice = null" data-testid="choice-reset">Use the normal amounts</ion-button> }
                       } @else {
                         <ion-button size="small" fill="outline" (click)="choose()" data-testid="choice-change">Change for this job</ion-button>
                       }
@@ -328,7 +329,8 @@ export class CheckoutPage implements ViewWillEnter {
   setCrew(mains: string[], finishers: string[]) {
     this.finisherIds.set(finishers);
     this.even([...mains, ...finishers]);
-    if (this.choice) this.choice = { ...this.choice, people: Object.fromEntries(this.crew().map((p) => [p.id, this.choice!.people[p.id] ?? 0])) };
+    if (this.manual()) this.choice = { salon_fee: this.choice?.salon_fee ?? null, people: Object.fromEntries(this.crew().map((p) => [p.id, this.choice?.people[p.id] ?? null])) };
+    else if (this.choice) this.choice = { ...this.choice, people: Object.fromEntries(this.crew().map((p) => [p.id, this.choice!.people[p.id] ?? 0])) };
   }
   staffName(id: string) {
     const n = this.data.staff().find((s) => s.id === id)?.name ?? '';
@@ -341,7 +343,15 @@ export class CheckoutPage implements ViewWillEnter {
   }
   /** only the owner sees and sets the pay split */
   canChoose() {
-    return this.data.owner();
+    return true;
+  }
+  /** the owner starts from the service amounts; everyone else types the amounts by hand */
+  manual() {
+    return !this.data.owner();
+  }
+  personLabel(pp: { id: string; name: string; finisher: boolean }) {
+    if (this.manual() && pp.id === this.auth.me()?.id) return 'My earnings (KSh)';
+    return pp.name + (pp.finisher ? ' – finisher' : ' – stylist') + ' (KSh)';
   }
   serviceLines() {
     return this.lines().filter((l) => l.kind === 'service');
@@ -395,6 +405,12 @@ export class CheckoutPage implements ViewWillEnter {
     if (!this.who.client && !this.who.guestName.trim()) return this.ui.toast('Choose a client or enter a guest name', 'danger');
     if (!this.lines().length) return this.ui.toast('Add at least one service or product', 'danger');
     if (!this.shares().length) return this.ui.toast('Choose the stylist(s) who did the work', 'danger');
+    if (this.manual() && this.serviceLines().length && this.crew().length) {
+      const c = this.choice;
+      if (!c || c.salon_fee === null || c.salon_fee === '' as unknown || this.crew().some((p) => c.people[p.id] === null || c.people[p.id] === ('' as unknown))) {
+        return this.ui.toast('Type the amounts for this sale first: each person and the salon', 'danger');
+      }
+    }
     if (this.feeRule() && this.choice) {
       const c = this.choice, sp = this.split();
       if (!(Number(c.salon_fee) >= 0) || Object.values(c.people).some((v) => !(Number(v ?? 0) >= 0))) return this.ui.toast('Amounts cannot be negative', 'danger');
