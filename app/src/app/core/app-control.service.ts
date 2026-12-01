@@ -37,15 +37,31 @@ export class AppControlService {
     setInterval(() => void this.refresh(), 60_000);
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') void this.refresh(); });
     window.addEventListener('dbh-paused', (e) => this.pausedHit(String((e as CustomEvent).detail ?? '')));
-    window.addEventListener('dbh-error', (e) => { const m = String((e as CustomEvent).detail ?? ''); if (TECHNICAL.test(m)) this.report(m); });
-    window.addEventListener('error', (e) => this.report(e.message || 'Script error', `${e.filename ?? ''}:${e.lineno ?? ''}`));
+    window.addEventListener('dbh-error', (e) => { const m = String((e as CustomEvent).detail ?? ''); if (!this.staleScreen(m) && TECHNICAL.test(m)) this.report(m); });
+    window.addEventListener('error', (e) => { if (!this.staleScreen(e.message)) this.report(e.message || 'Script error', `${e.filename ?? ''}:${e.lineno ?? ''}`); });
     window.addEventListener('unhandledrejection', (e) => {
       const r = (e as PromiseRejectionEvent).reason;
       const m = r instanceof Error ? r.message : String(r);
       if (m.includes('SERVICE_PAUSED')) return this.pausedHit(m);
+      if (this.staleScreen(m)) return;
       this.report(m, r instanceof Error ? r.stack : undefined);
     });
     void this.readBuild();
+  }
+  /**
+   * A page left open across an update asks for a screen file that was replaced ("Failed to fetch dynamically
+   * imported module"). That is not a bug: load the new version once (never in a loop) and do not report it.
+   */
+  private staleScreen(message: string | undefined): boolean {
+    if (!message || !/dynamically imported module|Importing a module script failed|error loading dynamically/i.test(message)) return false;
+    try {
+      const last = Number(sessionStorage.getItem('dbh.stale-reload') ?? 0);
+      if (Date.now() - last > 60_000) {
+        sessionStorage.setItem('dbh.stale-reload', String(Date.now()));
+        location.reload();
+      }
+    } catch { /* storage not available: just stay quiet */ }
+    return true;
   }
   async refresh() {
     try {
