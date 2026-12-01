@@ -1,1 +1,0 @@
-import{S as $}from"./main-AKWB2DQV.js";var o=$(`App`,{web:()=>import(`./chunk-Cssfnqa5.js`).then(e=>new e.AppWeb)});export{o as App};

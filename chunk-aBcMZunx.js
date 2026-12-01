@@ -1,0 +1,1 @@
+import{m as $}from"./main-5DFDW3IF.js";var t=$(`Browser`,{web:()=>import(`./chunk-DvVLPEbu.js`).then(e=>new e.BrowserWeb)});export{t as Browser};

@@ -1,1 +1,0 @@
-import{S as $}from"./main-AKWB2DQV.js";var t=$(`Share`,{web:()=>import(`./chunk-zSLnrSzQ.js`).then(r=>new r.ShareWeb)});export{t as Share};

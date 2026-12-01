@@ -1,8 +1,8 @@
 {
-  "id": "202612010713",
-  "url": "bundle-202612010713.zip",
-  "checksum": "779f09112905467223cff1e918292910ba2a7620911b5f0b255332fd978eee4b",
+  "id": "202612010954",
+  "url": "bundle-202612010954.zip",
+  "checksum": "3c4c17d88b8bf2344d276d12afdeea19731b4112a268e9436a769bf3371263c6",
   "minVersionCode": 20,
-  "note": "Old open pages refresh themselves after an update",
-  "published": "2026-12-01T07:13:37.910Z"
+  "note": "One account per person, staff type the split at checkout, search in the service list",
+  "published": "2026-12-01T09:55:02.108Z"
 }
