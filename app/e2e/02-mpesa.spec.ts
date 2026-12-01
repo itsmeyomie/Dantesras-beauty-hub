@@ -25,7 +25,7 @@ async function pendingBooking(page: Page, time: string, service: RegExp) {
   await goToBookingDay(page, test.info().project.name);
   await view(page).locator('ion-button').filter({ hasText: 'New' }).click();
   const m = modal(page);
-  await m.locator('ion-searchbar input').fill('Lucy');
+  await m.locator('input[placeholder="Search name or phone"]').fill('Lucy');
   await m.locator('.result').filter({ hasText: 'Lucy Akinyi' }).click();
   await choose(page, m, 'Service', service);
   await m.locator('ion-button').filter({ hasText: /^Add$/ }).click();

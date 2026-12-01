@@ -74,7 +74,7 @@ test('salon booking for a client with a cash deposit is held (booked)', async ({
   await goToBookingDay(page, info.project.name);
   await view(page).locator('ion-button').filter({ hasText: 'New' }).click();
   const m = modal(page);
-  await m.locator('ion-searchbar input').fill('Grace');
+  await m.locator('input[placeholder="Search name or phone"]').fill('Grace');
   await m.locator('.result').filter({ hasText: 'Grace Wanjiru' }).click();
   await choose(page, m, 'Service', /Nails: Builder gel$/);
   await m.locator('ion-button').filter({ hasText: /^Add$/ }).click();

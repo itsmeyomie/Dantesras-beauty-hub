@@ -99,12 +99,14 @@ export interface PickedService { service_id: string | null; variant_id: string |
 /** Pick a service + variant; price pre-filled, editable within a range for range/"from" services. */
 @Component({
   selector: 'app-service-picker',
-  imports: [FormsModule, IonItem, IonSelect, IonSelectOption, IonInput, IonButton],
+  imports: [FormsModule, IonItem, IonSelect, IonSelectOption, IonInput, IonButton, IonSearchbar],
   template: `
+    <ion-searchbar placeholder="Search services" [debounce]="100" [value]="q()" (ionInput)="q.set($any($event).detail.value ?? '')" data-testid="service-search" style="padding:0 0 6px"></ion-searchbar>
     <div class="row">
       <ion-item lines="none" class="field" style="flex:2 1 220px">
-        <ion-select label="Service" labelPlacement="stacked" interface="action-sheet" [ngModel]="serviceId()" (ngModelChange)="setService($event)">
+        <ion-select label="Service" labelPlacement="stacked" interface="action-sheet" [ngModel]="serviceId()" (ngModelChange)="setService($event)" data-testid="service-select">
           @for (s of options(); track s.id) { <ion-select-option [value]="s.id">{{ s.label }}</ion-select-option> }
+          @if (!options().length) { <ion-select-option [value]="null" disabled>No service matches</ion-select-option> }
         </ion-select>
       </ion-item>
       @if (service()?.service_variants?.length) {
@@ -130,6 +132,7 @@ export class ServicePickerComponent {
   /** 'kids' puts kids services first (client aged 0–12). */
   readonly clientType = input<'kids' | 'adult' | null>(null);
   readonly picked = output<PickedService>();
+  readonly q = signal('');
   readonly serviceId = signal<string | null>(null);
   readonly variantId = signal<string | null>(null);
   price = 0;
@@ -140,9 +143,10 @@ export class ServicePickerComponent {
     const cats = [...this.data.categories()];
     const t = this.clientType();
     if (t) cats.sort((a, b) => (a.client_type === t ? -1 : 0) - (b.client_type === t ? -1 : 0));
+    const words = this.q().toLowerCase().split(/s+/).filter(Boolean);
     return cats.flatMap((c) =>
       this.data.services().filter((s) => s.category_id === c.id && s.active).map((s) => ({ id: s.id, label: `${c.name}: ${s.name}` })),
-    );
+    ).filter((o) => words.every((w) => o.label.toLowerCase().includes(w)));
   });
 
   priceLabel() {

@@ -40,7 +40,7 @@ test('home service: salon brings the hair – shown to the stylist, on her bill,
   await view(page).locator('ion-button').filter({ hasText: 'New' }).click();
   const m = modal(page);
   await segment(m, 'Home service');
-  await m.locator('ion-searchbar input').fill('Lucy');
+  await m.locator('input[placeholder="Search name or phone"]').fill('Lucy');
   await m.locator('.result').filter({ hasText: 'Lucy Akinyi' }).click();
   await choose(page, m, 'Service', /Nails: Refill$/);
   await m.locator('ion-button').filter({ hasText: /^Add$/ }).click();
@@ -85,7 +85,7 @@ test('client has her own hair: nothing added to the bill', async ({ page, reques
   await view(page).locator('ion-button').filter({ hasText: 'New' }).click();
   const m = modal(page);
   await segment(m, 'Home service');
-  await m.locator('ion-searchbar input').fill('Lucy');
+  await m.locator('input[placeholder="Search name or phone"]').fill('Lucy');
   await m.locator('.result').filter({ hasText: 'Lucy Akinyi' }).click();
   await choose(page, m, 'Service', /Nails: Gel$/);
   await m.locator('ion-button').filter({ hasText: /^Add$/ }).click();
