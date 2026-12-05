@@ -1,1 +1,0 @@
-import{m as $}from"./main-UOADFOYS.js";var o=$(`LiveUpdate`,{web:()=>import(`./chunk-B-9w2yIF.js`).then(t=>new t.LiveUpdateWeb)});export{o as LiveUpdate};

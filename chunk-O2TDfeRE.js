@@ -1,0 +1,1 @@
+import{m as $}from"./main-QNOMPL23.js";var t=$(`Share`,{web:()=>import(`./chunk-CHeXBRQx.js`).then(r=>new r.ShareWeb)});export{t as Share};

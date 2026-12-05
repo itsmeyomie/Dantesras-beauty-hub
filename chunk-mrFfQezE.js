@@ -1,0 +1,1 @@
+import{m as $}from"./main-QNOMPL23.js";var o=$(`App`,{web:()=>import(`./chunk-CdaK6vGc.js`).then(e=>new e.AppWeb)});export{o as App};

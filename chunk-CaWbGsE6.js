@@ -1,1 +1,0 @@
-import{m as $}from"./main-UOADFOYS.js";var t=$(`Share`,{web:()=>import(`./chunk-B6xpWyft.js`).then(r=>new r.ShareWeb)});export{t as Share};

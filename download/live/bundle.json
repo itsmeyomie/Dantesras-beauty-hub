@@ -1,8 +1,8 @@
 {
-  "id": "202612011106",
-  "url": "bundle-202612011106.zip",
-  "checksum": "5944f550b5321f0c21e26a9cde2cfe3a1c8efb46044cafa037e387bf58325174",
+  "id": "202612050457",
+  "url": "bundle-202612050457.zip",
+  "checksum": "4736558f99d8550ba2c489ae5f4756b94e43c378f9955c4a354ba3661159f5b4",
   "minVersionCode": 20,
-  "note": "Days off, Away and Emergency with Back to work, edit a sale's amounts, split at checkout",
-  "published": "2026-12-01T11:07:42.388Z"
+  "note": "Change a sale's date for late entries (owner, or staff the owner allows)",
+  "published": "2026-12-05T08:13:09.775Z"
 }

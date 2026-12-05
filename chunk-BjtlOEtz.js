@@ -1,1 +1,0 @@
-import{m as $}from"./main-UOADFOYS.js";var o=$(`App`,{web:()=>import(`./chunk-DaE0FyOe.js`).then(e=>new e.AppWeb)});export{o as App};
