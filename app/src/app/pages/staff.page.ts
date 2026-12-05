@@ -108,9 +108,15 @@ type Period = 'today' | 'week' | 'biweek' | 'month';
               <div class="card stat"><div class="label">Jobs</div><div class="value">{{ jobs() }}</div></div>
               <div class="card stat"><div class="label">Unpaid (all time)</div><div class="value maroon">{{ selected()?.unpaid | ksh }}</div></div>
             </div>
-            <app-time-off [staffId]="selected()!.staff_id" [self]="false" />
+            @if (data.owner()) {
+              <div class="card" style="margin-top:12px" data-testid="backdate-box">
+                <ion-toggle [checked]="canBackdate()" (ionChange)="setBackdate($event.detail.checked)" data-testid="backdate-toggle">Can change the date of a sale</ion-toggle>
+                <p class="muted small" style="margin:6px 0 0">Lets {{ selected()?.name }} put a late entry on the day it really happened, from the receipt. A reason is needed and you are told each time.</p>
+              </div>
+            }
+            <app-time-off [staffId]="(selected()?.staff_id ?? '')" [self]="false" />
             <div class="section-title">Pay, jobs and payments</div>
-            <app-pay-breakdown [staffId]="selected()!.staff_id" [name]="selected()!.name" [canPay]="true" [canAdjust]="data.owner()" (changed)="refreshSelected()" />
+            <app-pay-breakdown [staffId]="(selected()?.staff_id ?? '')" [name]="(selected()?.name ?? '')" [canPay]="true" [canAdjust]="data.owner()" (changed)="refreshSelected()" />
           </ion-content>
         </ng-template>
       </ion-modal>
@@ -138,7 +144,23 @@ export class StaffPage implements ViewWillEnter {
   readonly earnings = signal<Awaited<ReturnType<DataService['staffEarnings']>>>([]);
   readonly payouts = signal<Awaited<ReturnType<DataService['staffPayouts']>>>([]);
   readonly overlaps = signal<{ field: string; a: string; b: string; value: string }[]>([]);
+  readonly backdateIds = signal<string[]>([]);
   period: Period = 'week';
+
+  canBackdate() {
+    return this.backdateIds().includes(this.selected()?.staff_id ?? '');
+  }
+  async setBackdate(on: boolean) {
+    const id = this.selected()?.staff_id;
+    if (!id || on === this.canBackdate()) return;
+    try {
+      await this.data.rpc('backdate_set', { p_staff: id, p_allowed: on });
+      this.backdateIds.update((l) => (on ? [...l, id] : l.filter((x) => x !== id)));
+      this.ui.toast(on ? 'Allowed to change sale dates' : 'No longer allowed to change sale dates');
+    } catch (e) {
+      this.ui.error(e);
+    }
+  }
 
   constructor() {
     addIcons({ addOutline });
@@ -151,6 +173,7 @@ export class StaffPage implements ViewWillEnter {
     try {
       this.balances.set(await this.data.staffBalances());
       this.overlaps.set(await this.data.rpc<{ field: string; a: string; b: string; value: string }[]>('account_overlaps', {}).catch(() => []));
+      if (this.data.owner()) this.backdateIds.set(await this.data.rpc<string[]>('backdate_list', {}).catch(() => []));
     } catch (e) {
       this.ui.error(e);
     }

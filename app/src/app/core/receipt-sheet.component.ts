@@ -8,11 +8,12 @@ import { methodLabel } from './models';
 import { Receipt, SALON, printReceipt, savePdf, sendWhatsApp } from './receipt';
 import { KshPipe, Ui } from './ui';
 import { PayEditSheetComponent } from './pay-edit-sheet.component';
+import { SaleDateSheetComponent } from './sale-date-sheet.component';
 
 /** A sale's receipt in a pop-up: preview plus PDF, WhatsApp and Print. Open it with [saleId]; empty closes it. */
 @Component({
   selector: 'app-receipt-sheet',
-  imports: [DatePipe, KshPipe, IonModal, IonHeader, IonToolbar, IonTitle, IonButtons, IonButton, IonContent, IonIcon, PayEditSheetComponent],
+  imports: [DatePipe, KshPipe, IonModal, IonHeader, IonToolbar, IonTitle, IonButtons, IonButton, IonContent, IonIcon, PayEditSheetComponent, SaleDateSheetComponent],
   template: `
     <ion-modal [isOpen]="!!saleId()" (didDismiss)="closed.emit()">
       <ng-template>
@@ -54,8 +55,10 @@ import { PayEditSheetComponent } from './pay-edit-sheet.component';
               <ion-button expand="block" color="success" (click)="wa(r)" [disabled]="busy()" data-testid="receipt-whatsapp"><ion-icon slot="start" name="logo-whatsapp"></ion-icon>WhatsApp</ion-button>
               <ion-button expand="block" fill="outline" (click)="print(r)" [disabled]="busy()" data-testid="receipt-print"><ion-icon slot="start" name="print-outline"></ion-icon>Print</ion-button>
               @if (r.status !== 'void') { <ion-button expand="block" fill="clear" (click)="editPay.set(r.id)" data-testid="receipt-edit-pay">Edit amounts (fix a mistake)</ion-button> }
+              @if (r.status !== 'void' && canDate()) { <ion-button expand="block" fill="clear" (click)="editDate.set(r.id)" data-testid="receipt-change-date">Change sale date (late entry)</ion-button> }
             </div>
             <app-pay-edit-sheet [saleId]="editPay()" (closed)="editPay.set(null)" />
+            <app-sale-date-sheet [saleId]="editDate()" (closed)="editDate.set(null)" (saved)="load(r.id)" />
           } @else {
             <p class="muted">Loading the receipt…</p>
           }
@@ -85,6 +88,8 @@ export class ReceiptSheetComponent {
   readonly r = signal<Receipt | null>(null);
   readonly busy = signal(false);
   readonly editPay = signal<string | null>(null);
+  readonly editDate = signal<string | null>(null);
+  readonly canDate = signal(false);
   readonly salon = SALON;
   readonly label = methodLabel;
 
@@ -96,9 +101,10 @@ export class ReceiptSheetComponent {
       if (id) void this.load(id);
     });
   }
-  private async load(id: string) {
+  async load(id: string) {
     try {
       this.r.set(await this.data.saleReceipt(id));
+      this.canDate.set(await this.data.rpc<{ can_change: boolean }>('sale_date_get', { p_sale: id }).then((i) => i.can_change, () => false));
     } catch (e) {
       this.ui.error(e);
     }
