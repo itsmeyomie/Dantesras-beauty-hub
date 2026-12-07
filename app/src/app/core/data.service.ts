@@ -33,6 +33,8 @@ export class DataService {
       auth: { persistSession: false, autoRefreshToken: false },
       // every request carries the staff sign-in token (if any); the database checks it and the role's screens
       global: { fetch: staffFetch },
+      // Shared project, one section per salon: a build can name its salon ('salon_pearl'). Absent = the normal 'public'.
+      db: { schema: ((environment as { schema?: string }).schema ?? 'public') as 'public' },
     },
   );
 

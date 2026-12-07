@@ -38,3 +38,6 @@ app/android/keystore*
 
 # phone test screenshots (private)
 app/device-tests/shots/
+
+# admin page secrets
+admin/settings.local.json
