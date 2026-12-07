@@ -118,6 +118,7 @@ http.createServer(async (req, res) => {
     }
     const tok = /(?:^|;\s*)admin=([a-f0-9]+)/.exec(req.headers.cookie || '')?.[1];
     if (!tok || !sessions.has(tok)) return send(res, 401, { error: 'Sign in first.' });
+    if (req.method === 'POST' && url.pathname === '/api/logout') { sessions.delete(tok); return send(res, 200, { ok: true }, { 'Set-Cookie': 'admin=; Max-Age=0; Path=/' }); }
     if (req.method === 'GET' && url.pathname === '/api/state') return send(res, 200, await state());
     const h = routes[`${req.method} ${url.pathname}`];
     if (!h) return send(res, 404, { error: 'Not found.' });
