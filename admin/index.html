@@ -35,7 +35,17 @@ label{display:block;font-size:12px;color:var(--mut);margin:9px 0 3px}.grid{displ
 .err{color:var(--bad);font-size:13px;margin-top:6px;min-height:16px}.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 dialog{border:none;border-radius:20px;padding:20px;width:min(540px,94vw);box-shadow:0 24px 70px #25203a55}dialog::backdrop{background:#25203a88}
 .acts{display:flex;gap:6px;flex-wrap:wrap}
-#login{max-width:360px;margin:14vh auto;background:#fff;border-radius:22px;padding:24px;box-shadow:0 20px 60px #553c8433}
+html{min-height:100%}body.signin{background:linear-gradient(160deg,#0a6ad8,#06407f 70%) fixed;min-height:100vh}
+#login{max-width:880px;margin:9vh auto;display:grid;grid-template-columns:1fr 1fr;border-radius:22px;overflow:hidden;background:#fff;box-shadow:0 30px 80px #02204a66;min-height:400px}
+#login .l{position:relative;overflow:hidden;background:linear-gradient(135deg,#0b6fe0,#0a4a9c);color:#fff;padding:44px 36px;display:flex;flex-direction:column;justify-content:center}
+#login .l b.c{position:absolute;border-radius:50%;background:radial-gradient(circle at 30% 30%,#2a8cf0,#0a56b3)}
+#login .l .c1{width:200px;height:200px;left:-50px;bottom:-60px;opacity:.85}#login .l .c2{width:140px;height:140px;right:40px;bottom:30px;box-shadow:0 12px 30px #02204a55}
+#login .l h3{font-size:34px;letter-spacing:1px;margin:0 0 6px;position:relative;font-weight:700}#login .l p{margin:0;position:relative;opacity:.9}#login .l .sub{font-weight:600;letter-spacing:.5px;margin-bottom:10px}
+#login .r{padding:44px 40px;display:flex;flex-direction:column;justify-content:center}#login .r h2{font-size:28px;margin:0 0 4px}
+#login .f{background:#f1f3f7;border-radius:10px;display:flex;align-items:center;gap:10px;padding:2px 14px;margin-top:16px}#login .f input{border:0;background:transparent;padding:12px 0;outline:0}
+#login .f button{border:0;background:none;color:#0a4a9c;font-weight:600;font-size:12px;padding:4px}
+#login .go{background:#06407f;border-color:#06407f;color:#fff;width:100%;margin-top:18px;padding:13px;border-radius:10px;font-weight:600}
+@media(max-width:760px){#login{grid-template-columns:1fr;margin:0;border-radius:0;min-height:100vh}#login .l{padding:30px 26px;min-height:190px}#login .r{padding:28px 24px}}
 .cards{display:none}
 @media(max-width:860px){.shell{margin:0;border-radius:0;grid-template-columns:1fr;grid-template-rows:auto auto 1fr;min-height:100vh}
  .panel{grid-column:1;border-radius:26px 26px 0 0;padding:16px}.top{padding:12px 18px}.brand{padding:14px 18px 0}
@@ -43,7 +53,12 @@ dialog{border:none;border-radius:20px;padding:20px;width:min(540px,94vw);box-sha
  .two{grid-template-columns:1fr}table.cust{display:none}.cards{display:block}}
 .ccard{border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
 </style></head><body>
-<div id="login" hidden><h2>Salon Hub admin</h2><label>Password</label><input id="pw" type="password"><div class="err" id="lerr"></div><button class="pri" id="lgo" style="width:100%;margin-top:6px">Sign in</button></div>
+<div id="login" hidden>
+ <div class="l"><b class="c c1"></b><b class="c c2"></b><h3>WELCOME</h3><p class="sub">SALON HUB · UPSTACK ADMIN</p><p style="font-size:13px">Manage your salon customers, payments, space and access in one place.</p></div>
+ <div class="r"><h2>Sign in</h2><div class="mut">Enter the admin password to continue.</div>
+  <div class="f"><span>🔒</span><input id="pw" type="password" placeholder="Password" autocomplete="current-password"><button type="button" id="showpw">SHOW</button></div>
+  <div class="err" id="lerr"></div><button class="go" id="lgo">Sign in</button></div>
+</div>
 <div class="shell" id="app" hidden>
  <div class="brand"><i>S</i>Salon Hub</div>
  <div class="top"><h1 id="ttl">Dashboard</h1><span class="tag" id="localtag" hidden>TEST DATABASE</span><div class="me"><div class="av">U</div>Upstack</div></div>
@@ -83,7 +98,7 @@ const mb=b=>b<1048576?Math.max(1,Math.round(b/1024))+' KB':(b/1048576).toFixed(1
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 async function api(path,data){const r=await fetch(path,data===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
   const j=await r.json().catch(()=>({}));if(r.status===401&&path!=='/api/login'){show(false);throw new Error('Signed out')}if(!r.ok)throw new Error(j.error||'Something went wrong');return j}
-function show(on){$('#login').hidden=on;$('#app').hidden=!on}
+function show(on){document.body.classList.toggle('signin',!on);$('#login').hidden=on;$('#app').hidden=!on}
 let S=null;
 async function load(){S=await api('/api/state');show(true);render()}
 const cls=c=>c.status==='due soon'?'due':c.status, init=n=>esc(n.trim()[0]||'?').toUpperCase();
@@ -127,6 +142,7 @@ async function susp(id,on){const c=S.customers.find(x=>x.id===id);
 function plans(){$('#plantbl').innerHTML='<tr><th>Plan</th><th>Monthly</th></tr>'+S.plans.map(p=>`<tr><td>${esc(p.name)}</td><td>${kes(p.monthly_kes)}</td></tr>`).join('');$('#plerr').textContent='';$('#dlgPlans').showModal()}
 $('#nPlans').onclick=plans;$('#nDash').onclick=()=>scrollTo(0,0);
 $('#plSave').onclick=async()=>{try{await api('/api/plan',{name:$('#pl_name').value,monthly_kes:$('#pl_price').value});$('#pl_name').value='';$('#pl_price').value='';await load();plans()}catch(e){$('#plerr').textContent=e.message}};
+$('#showpw').onclick=()=>{const p=$('#pw');p.type=p.type==='password'?'text':'password';$('#showpw').textContent=p.type==='password'?'SHOW':'HIDE'};
 $('#nOut').onclick=async()=>{await fetch('/api/logout',{method:'POST'});show(false)};
 $('#lgo').onclick=async()=>{try{await api('/api/login',{password:$('#pw').value});$('#pw').value='';await load()}catch(e){$('#lerr').textContent=e.message}};
 $('#pw').addEventListener('keydown',e=>{if(e.key==='Enter')$('#lgo').click()});
