@@ -89,6 +89,7 @@ export interface Student {
   teacher_id?: string | null; teacher_name?: string | null; discount?: number; booking_credit?: number;
   finish_date?: string | null; phase?: CoursePhase; attendance?: AttSummary | null; attendance_from?: string | null;
   ended_at?: string | null; end_reason?: string | null;
+  terms_version?: string | null; terms_accepted_at?: string | null; terms_accepted_by?: string | null;
 }
 /** where a student is in the course: worked out from the start date and the course length */
 export type CoursePhase = 'upcoming' | 'in_progress' | 'finished' | 'completed' | 'dropped';
@@ -116,6 +117,7 @@ export interface SchoolBooking {
   preferred_start: string | null; notes: string | null; response_note: string | null;
   fee_total: number; credit_used: number; paid: number; due: number;
   created_at: string; held_at: string | null; answered_at: string | null;
+  terms_version?: string | null; terms_accepted_at?: string | null;
   items: SchoolBookingItem[];
 }
 export interface Debt {

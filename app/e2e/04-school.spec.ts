@@ -35,7 +35,7 @@ async function book(page: Page, courses: string[], toPay: string) {
 }
 
 async function sendAndPay(page: Page, m: Locator) {
-  await m.getByTestId('book-agree').check();
+  await agree(m);
   await m.getByTestId('book-send').click();
   await expect(m.getByText('Pay the booking fee')).toBeVisible();
   await payPrompt(page);
@@ -90,7 +90,7 @@ test('book 3 courses → owner accepts with discounts and a teacher → balances
   await pick(page, 'Make-up');
   await view(page).getByTestId('book-open').click();
   const again = modal(page);
-  await again.getByTestId('book-agree').check();
+  await agree(again);
   await again.getByTestId('book-send').click();
   await expect(again.getByText('You already booked Make-up')).toBeVisible();
   await again.getByRole('button', { name: 'Close' }).click();
@@ -186,7 +186,7 @@ test('declined booking keeps the fee as credit; the next booking only tops up; u
 
   // next booking: Hairdressing (8,000) is fully covered → nothing to pay
   const m = await book(page, ['Hairdressing'], 'KSh 0');
-  await m.getByTestId('book-agree').check();
+  await agree(m);
   await expect(m.getByTestId('book-send')).toHaveText('Book');
   await m.getByTestId('book-send').click();
   await expect(m.getByTestId('book-done')).toContainText('Booked successfully');
@@ -198,7 +198,7 @@ test('declined booking keeps the fee as credit; the next booking only tops up; u
 
   // Make-up: top up 10,300, close without paying → waiting → cancel
   const m2 = await book(page, ['Make-up'], 'KSh 10,300');
-  await m2.getByTestId('book-agree').check();
+  await agree(m2);
   await m2.getByTestId('book-send').click();
   await expect(m2.getByText('Pay the booking fee')).toBeVisible();
   await m2.getByRole('button', { name: 'Close' }).click();
@@ -225,3 +225,9 @@ test('only the owner sees school bookings', async ({ browser, request }) => {
   expect(r.ok()).toBeFalsy();
   await ctx.close();
 });
+
+/** the terms must be opened (read) before the agree box can be ticked */
+export async function agree(m: Locator) {
+  await m.getByTestId('book-terms-toggle').click();
+  await m.getByTestId('book-agree').check();
+}

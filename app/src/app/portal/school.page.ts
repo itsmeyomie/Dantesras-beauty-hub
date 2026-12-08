@@ -7,6 +7,7 @@ import { addIcons } from 'ionicons';
 import { addOutline, checkmarkOutline, personOutline, ribbonOutline, timeOutline, walletOutline } from 'ionicons/icons';
 import { AttendanceListComponent, CourseProgressComponent } from '../core/course-progress.component';
 import { AttDay } from '../core/models';
+import { SCHOOL_TERMS, SCHOOL_TERMS_TITLE, SCHOOL_TERMS_VERSION } from '../core/school-terms';
 import { StkPushComponent } from '../core/stk-push.component';
 import { KshPipe, Ui, ymd } from '../core/ui';
 import { PCourse, PortalService, SchoolBooking, SchoolInfo, bookingFee, courseTotal } from './portal.service';
@@ -41,7 +42,7 @@ type Step = 'form' | 'pay' | 'done';
             <img src="assets/school-logo.png" alt="Dantesras Hair and Beauty School" style="width:68px;height:68px;border-radius:18px;background:#fff;object-fit:cover" />
             <div><div class="brand" style="font-size:.8rem">DANTESRAS</div><div class="p-serif" style="font-size:1.25rem;font-weight:700">Hair and Beauty School</div></div>
           </div>
-          <p style="margin-top:14px">Hands-on training at the salon, Monday – Saturday from 9:00 am. Learn on real clients with your teacher.</p>
+          <p style="margin-top:14px">Hands-on training at the salon, Monday – Friday from 9:00 am. Learn on real clients with your teacher.</p>
         </section>
 
         @if (info(); as s) {
@@ -67,7 +68,7 @@ type Step = 'form' | 'pay' | 'done';
                   } @else if (e.phase === 'in_progress' && a.school_day && a.closed && !a.today) {
                     <div class="p-note" style="margin-top:10px" data-testid="present-closed">Present closes at 7 pm – come back tomorrow.</div>
                   } @else if (e.phase === 'in_progress' && !a.school_day) {
-                    <div class="p-note" style="margin-top:10px" data-testid="present-sunday">No school on Sunday – see you on Monday.</div>
+                    <div class="p-note" style="margin-top:10px" data-testid="present-sunday">No school at the weekend – see you on Monday.</div>
                   }
                 }
                 @if (e.phase && e.phase !== 'upcoming') {
@@ -104,7 +105,7 @@ type Step = 'form' | 'pay' | 'done';
                 <div class="p-list-line total"><span>Booking fee paid</span><span data-testid="book-paid">{{ b.paid + b.credit_used | ksh }} of {{ b.fee_total | ksh }}</span></div>
                 @if (b.response_note) { <div class="p-appt"><div class="msg" style="flex:1">School: {{ b.response_note }}</div></div> }
                 @if ((b.status === 'declined' || b.status === 'cancelled') && b.paid + b.credit_used > 0) {
-                  <p class="p-muted p-small" style="margin-top:8px">The booking fee is non-refundable, but it counts when you book again.</p>
+                  <p class="p-muted p-small" style="margin-top:8px">The booking fee is non-refundable, but it counts when you book again within 3 months.</p>
                 }
                 @if (b.status === 'awaiting_fee') {
                   <button class="p-btn block" style="margin-top:10px" (click)="payBooking(b)" data-testid="book-pay"><ion-icon name="wallet-outline"></ion-icon>Pay booking fee {{ b.due | ksh }}</button>
@@ -151,7 +152,7 @@ type Step = 'form' | 'pay' | 'done';
         } @empty {
           @for (i of [1, 2, 3]; track i) { <div class="p-skeleton" style="height:140px;margin-bottom:12px"></div> }
         }
-        <p class="p-muted p-small p-center">The booking fee is non-refundable but never lost – it counts when you book again. The rest of the fees can be paid in instalments by M-Pesa. Bring your ID (or a parent/guardian for under-18s) on the first day.</p>
+        <p class="p-muted p-small p-center">The booking fee is non-refundable, but it counts when you book again within 3 months. The rest of the fees can be paid in instalments by M-Pesa. Bring your ID (or a parent/guardian for under-18s) on the first day.</p>
       </div>
 
       <!-- booking -->
@@ -192,8 +193,20 @@ type Step = 'form' | 'pay' | 'done';
                 <label class="p-field"><span>Their phone (optional)</span><input class="p-input" type="tel" inputmode="tel" [(ngModel)]="f.guardian_phone" data-testid="book-guardian-phone" /></label>
                 <label class="p-field"><span>When would you like to start?</span><input class="p-input" type="date" [min]="today" [(ngModel)]="f.preferred_start" data-testid="book-start" /></label>
                 <label class="p-field"><span>Anything else? (optional)</span><textarea class="p-input" [(ngModel)]="f.notes" placeholder="e.g. experience, questions"></textarea></label>
-                <label class="p-check"><input type="checkbox" [(ngModel)]="f.agree" data-testid="book-agree" />
-                  <span><b>The booking fee is non-refundable</b><small>If the booking is not accepted or I cancel, the money counts toward my next booking.</small></span></label>
+                <div class="p-card" data-testid="book-terms-box">
+                  <button type="button" class="p-link" style="padding:6px 0;font-weight:700" (click)="termsOpen.set(!termsOpen()); termsSeen.set(true)" data-testid="book-terms-toggle">
+                    {{ termsOpen() ? 'Hide the terms' : 'Read the terms and conditions (required)' }}</button>
+                  @if (termsOpen()) {
+                    <div data-testid="book-terms" style="margin-top:6px">
+                      <div style="font-weight:700;margin-bottom:6px">{{ termsTitle }}</div>
+                      @for (t of terms; track t.head; let i = $index) {
+                        <p class="p-small" style="margin:0 0 8px"><b>{{ i + 1 }}. {{ t.head }}.</b> {{ t.text }}</p>
+                      }
+                    </div>
+                  }
+                </div>
+                <label class="p-check"><input type="checkbox" [(ngModel)]="f.agree" [disabled]="!termsSeen()" data-testid="book-agree" />
+                  <span><b>I have read and agree to the terms and conditions</b><small>{{ termsSeen() ? 'This includes that the booking fee is non-refundable. If the booking is not accepted or I cancel, the money counts toward my next booking.' : 'Open "Read the terms" first to be able to tick this.' }}</small></span></label>
                 @if (error()) { <div class="p-error">{{ error() }}</div> }
                 <button class="p-btn block" (click)="send()" [disabled]="busy()" data-testid="book-send">{{ toPay() > 0 ? 'Book and pay ' + (toPay() | ksh) : 'Book' }}</button>
               }
@@ -246,6 +259,10 @@ export class PortalSchoolPage implements ViewWillEnter, ViewDidLeave {
   readonly creditToUse = computed(() => Math.min(this.info()?.credit ?? 0, this.feeTotal()));
   readonly toPay = computed(() => this.feeTotal() - this.creditToUse());
   readonly today = ymd(new Date());
+  readonly terms = SCHOOL_TERMS;
+  readonly termsTitle = SCHOOL_TERMS_TITLE;
+  readonly termsOpen = signal(false);
+  readonly termsSeen = signal(false);
   readonly total = courseTotal;
   readonly fee = bookingFee;
   f = this.blank();
@@ -310,6 +327,8 @@ export class PortalSchoolPage implements ViewWillEnter, ViewDidLeave {
     const me = this.p.me();
     this.f = { ...this.blank(), name: me?.name ?? '', phone: me?.phone ?? '', email: me?.email ?? '' };
     this.error.set('');
+    this.termsOpen.set(false);
+    this.termsSeen.set(false);
     this.made.set(null);
     this.step.set('form');
     this.booking.set(true);
@@ -333,10 +352,11 @@ export class PortalSchoolPage implements ViewWillEnter, ViewDidLeave {
     this.error.set('');
     if (this.f.name.trim().length < 3) return this.error.set("Enter the student's full name");
     if (!this.f.phone.trim()) return this.error.set("Enter the student's phone number");
-    if (!this.f.agree) return this.error.set('Tick that the booking fee is non-refundable');
+    if (!this.termsSeen()) return this.error.set('Please read the terms and conditions first');
+    if (!this.f.agree) return this.error.set('Tick that you agree to the terms and conditions');
     this.busy.set(true);
     try {
-      const b = await this.p.bookSchool({ course_ids: this.pickedIds(), ...this.f });
+      const b = await this.p.bookSchool({ course_ids: this.pickedIds(), ...this.f, terms_version: SCHOOL_TERMS_VERSION });
       this.made.set(b);
       this.pickedIds.set([]);
       this.step.set(b.due > 0 ? 'pay' : 'done');
@@ -360,7 +380,7 @@ export class PortalSchoolPage implements ViewWillEnter, ViewDidLeave {
   async cancelBooking(b: SchoolBooking) {
     const kept = b.paid + b.credit_used > 0;
     const msg = kept
-      ? `Cancel ${b.booking_no}? The booking fee is non-refundable, but ${this.ksh(b.paid + b.credit_used)} will count when you book again.`
+      ? `Cancel ${b.booking_no}? The booking fee is non-refundable, but ${this.ksh(b.paid + b.credit_used)} will count when you book again within 3 months.`
       : `Cancel ${b.booking_no}?`;
     if (!(await this.ui.confirm('Cancel booking', msg, 'Cancel booking'))) return;
     try {

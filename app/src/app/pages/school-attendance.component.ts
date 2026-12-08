@@ -43,7 +43,7 @@ const addDays = (d: string, n: number) => {
         @if (sheet(); as s) {
           <span hidden data-testid="att-sheet-day" [attr.data-day]="s.day"></span>
           @if (!s.school_day && !s.students.length) {
-            <div class="card empty" data-testid="att-no-school">No school on Sunday.</div>
+            <div class="card empty" data-testid="att-no-school">No school on Saturday or Sunday.</div>
           } @else {
             <div class="counts" [class.three]="s.closed">
               <div class="cbox ok"><b data-testid="att-count-present">{{ count('present') }}</b><span>Present</span></div>

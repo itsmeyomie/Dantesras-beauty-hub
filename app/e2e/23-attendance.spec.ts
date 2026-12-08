@@ -4,7 +4,7 @@ import { newPhone, signIn } from './portal-helpers';
 
 // School progress + attendance: "Expected to start" for a future start date; in progress with the
 // week and the expected finish date; the student presses "I'm present today" (any time before 19:00,
-// Monday–Saturday) and the teacher + owner are told; at 19:00 the rest are marked absent;
+// Monday–Friday) and the teacher + owner are told; at 19:00 the rest are marked absent;
 // the owner or the teacher corrects a day with a reason.
 
 const SQL = 'http://localhost:54329/console/sql';
@@ -15,13 +15,13 @@ async function sql<T = Record<string, unknown>>(request: APIRequestContext, q: s
   return body.rows as T[];
 }
 
-/** move the school clock to a Monday–Saturday at the given Kenya time (today, or tomorrow on a Sunday) */
+/** move the school clock to a Monday–Friday at the given Kenya time (today, or the next Monday on a weekend) */
 async function clock(request: APIRequestContext, time: string) {
   await sql(request, `
     insert into school_clock(id, shift)
     select 1, (d + time '${time}') - (now() at time zone 'Africa/Nairobi')
       from (select (now() at time zone 'Africa/Nairobi')::date
-                 + case when extract(isodow from now() at time zone 'Africa/Nairobi') = 7 then 1 else 0 end as d) x
+                 + case extract(isodow from now() at time zone 'Africa/Nairobi') when 6 then 2 when 7 then 1 else 0 end as d) x
     on conflict (id) do update set shift = excluded.shift`);
 }
 

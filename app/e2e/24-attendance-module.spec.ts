@@ -11,13 +11,13 @@ async function sql<T = Record<string, unknown>>(request: APIRequestContext, q: s
   if (body.error) throw new Error(body.error);
   return body.rows as T[];
 }
-/** school clock: a Monday–Saturday (today, or tomorrow on a Sunday) at the given Kenya time */
+/** school clock: a Monday–Friday (today, or the next Monday on a weekend) at the given Kenya time */
 async function clock(request: APIRequestContext, time: string) {
   await sql(request, `
     insert into school_clock(id, shift)
     select 1, (d + time '${time}') - (now() at time zone 'Africa/Nairobi')
       from (select (now() at time zone 'Africa/Nairobi')::date
-                 + case when extract(isodow from now() at time zone 'Africa/Nairobi') = 7 then 1 else 0 end as d) x
+                 + case extract(isodow from now() at time zone 'Africa/Nairobi') when 6 then 2 when 7 then 1 else 0 end as d) x
     on conflict (id) do update set shift = excluded.shift`);
 }
 /** a Hairdressing student (teacher: the test stylist) who started `offset` days from the school clock's today */
@@ -72,12 +72,12 @@ test('Day: present / not yet counts; correct a student to excused with a reason'
   await expect(rowB).toContainText('Hospital visit');
   await expect(v.getByTestId('att-count-present')).toHaveText(String(present));
 
-  // an earlier day: nobody pressed → absent (or no school on a Sunday)
-  const [y] = await sql<{ d: string; sun: boolean }>(request, `select (school_today() - 1)::text d, extract(isodow from school_today() - 1) = 7 sun`);
+  // an earlier day: nobody pressed → absent (or no school at the weekend)
+  const [y] = await sql<{ d: string; sun: boolean }>(request, `select (school_today() - 1)::text d, extract(isodow from school_today() - 1) >= 6 sun`);
   await v.getByLabel('Day before').click();
   await expect(v.getByTestId('att-sheet-day')).toHaveAttribute('data-day', y.d);
   const before = v.locator(`[data-testid="att-row"][data-id="${a}"]`);
-  if (y.sun) await expect(before).toHaveCount(0); // no school on Sunday
+  if (y.sun) await expect(before).toHaveCount(0); // no school at the weekend
   else await expect(before.getByTestId('att-row-status')).toHaveText('Absent');
   expect(errors).toEqual([]);
 });

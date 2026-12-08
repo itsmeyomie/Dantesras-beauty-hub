@@ -15,6 +15,8 @@ import { SchoolAttendanceComponent } from './school-attendance.component';
 import { NotConfiguredComponent } from '../core/not-configured.component';
 import { PayDialogComponent } from '../core/pay-dialog.component';
 import { KshPipe, Ui, ymd } from '../core/ui';
+import { StaffAuthService } from '../core/staff-auth.service';
+import { SCHOOL_TERMS, SCHOOL_TERMS_TITLE, SCHOOL_TERMS_VERSION } from '../core/school-terms';
 
 type Tab = 'students' | 'attendance' | 'courses' | 'bookings' | 'applications';
 interface AcceptItem extends SchoolBookingItem { off: number | null; mode: 'ksh' | 'pct'; teacher_id: string | null; }
@@ -54,7 +56,7 @@ interface Accepting { b: SchoolBooking; start: string; note: string; items: Acce
         </ion-segment>
 
         @if (tab() === 'bookings' && data.owner()) {
-          <p class="muted small" style="margin-top:12px">Booked in the client app. One month's fee per course holds the place – non-refundable, but it counts if they book again. Only you see bookings and give discounts.</p>
+          <p class="muted small" style="margin-top:12px">Booked in the client app. One month's fee per course holds the place – non-refundable, but it counts if they book again within 3 months. Only you see bookings and give discounts.</p>
           @for (b of openBookings(); track b.id) {
             <div class="card request" style="margin-bottom:10px" data-testid="sb-card" [attr.data-no]="b.booking_no">
               <div class="row"><strong>{{ b.booking_no }} · {{ b.name }}</strong><span class="muted">{{ b.phone }}</span><span class="spacer"></span>
@@ -65,6 +67,7 @@ interface Accepting { b: SchoolBooking; start: string; note: string; items: Acce
               <div class="small">Wants to start: <strong>{{ b.preferred_start ? (b.preferred_start | date: 'd MMM y') : 'not given' }}</strong> · booked {{ b.created_at | date: 'd MMM HH:mm' }}</div>
               @if (b.guardian_name || b.guardian_phone) { <div class="small muted">Guardian / next of kin: {{ b.guardian_name }} {{ b.guardian_phone }}</div> }
               @if (b.email) { <div class="small muted">{{ b.email }}</div> }
+              <div class="small" data-testid="sb-terms" [style.color]="b.terms_accepted_at ? 'var(--ion-color-success-shade, #1a7a4a)' : 'var(--ion-color-danger)'">{{ b.terms_accepted_at ? 'Agreed to the terms (' + b.terms_version + ') on ' + (b.terms_accepted_at | date: 'd MMM y HH:mm') : 'No record of agreeing to the terms (booked before they were added)' }}</div>
               @if (b.notes) { <div class="small muted">Note: {{ b.notes }}</div> }
               <div class="row" style="margin-top:8px">
                 <ion-button size="small" (click)="openAccept(b)" data-testid="sb-accept">Accept</ion-button>
@@ -242,10 +245,23 @@ interface Accepting { b: SchoolBooking; start: string; note: string; items: Acce
                 <ion-item lines="none" class="field"><ion-input label="Why they dropped out (needed)" labelPlacement="stacked" [(ngModel)]="f.end_reason" data-testid="student-end-reason"></ion-input></ion-item>
               }
               <ion-item lines="none" class="field"><ion-textarea label="Notes" labelPlacement="stacked" autoGrow="true" [(ngModel)]="f.notes"></ion-textarea></ion-item>
+              @if (!f.id) {
+                <div class="card" style="margin-top:10px" data-testid="desk-terms-box">
+                  <ion-button size="small" fill="outline" (click)="deskTermsOpen.set(!deskTermsOpen()); deskTermsSeen.set(true)" data-testid="desk-terms-toggle">{{ deskTermsOpen() ? 'Hide the terms' : 'Read the terms and conditions to the student (required)' }}</ion-button>
+                  @if (deskTermsOpen()) {
+                    <div data-testid="desk-terms" style="margin-top:8px">
+                      <strong>{{ termsTitle }}</strong>
+                      @for (t of terms; track t.head; let i = $index) { <p class="small" style="margin:6px 0"><b>{{ i + 1 }}. {{ t.head }}.</b> {{ t.text }}</p> }
+                    </div>
+                  }
+                  <label class="row" style="margin-top:8px;gap:8px;align-items:flex-start"><input type="checkbox" [(ngModel)]="deskAgree" [disabled]="!deskTermsSeen()" data-testid="desk-agree" />
+                    <span><b>The student (or parent / guardian if under 18) has read and agreed to the terms and conditions</b></span></label>
+                </div>
+              }
               <div class="row" style="margin-top:12px">
                 <span class="spacer"></span>
                 <ion-button fill="clear" color="medium" (click)="studentForm.set(null)">Cancel</ion-button>
-                <ion-button (click)="saveStudent(f)">Save</ion-button>
+                <ion-button (click)="saveStudent(f)" data-testid="student-save">Save</ion-button>
               </div>
             }
           </ion-content>
@@ -261,6 +277,7 @@ interface Accepting { b: SchoolBooking; start: string; note: string; items: Acce
             @if (selected(); as s) {
               <p>{{ s.course_name }} · {{ s.phone }}</p>
               <app-course-progress [start]="s.start_date" [finish]="s.finish_date" [phase]="s.phase" [status]="s.status" [att]="att()?.summary ?? s.attendance" [showToday]="true" />
+              @if (s.terms_accepted_at) { <p class="small muted" data-testid="student-terms-line">Agreed to the terms ({{ s.terms_version }}) on {{ s.terms_accepted_at | date: 'd MMM y' }}{{ s.terms_accepted_by ? ' · recorded by ' + s.terms_accepted_by : '' }}</p> }
               <p class="small" data-testid="student-teacher-line">Teacher: <strong>{{ s.teacher_name || 'not chosen yet' }}</strong></p>
               <div class="grid">
                 <div class="card stat"><div class="label">Course fee</div><div class="value">{{ s.total_fee | ksh }}</div>
@@ -349,6 +366,12 @@ export class SchoolPage implements ViewWillEnter {
   readonly busy = signal(false);
   readonly students = signal<Student[]>([]);
   readonly studentForm = signal<Partial<Student> | null>(null);
+  private auth = inject(StaffAuthService);
+  readonly terms = SCHOOL_TERMS;
+  readonly termsTitle = SCHOOL_TERMS_TITLE;
+  readonly deskTermsOpen = signal(false);
+  readonly deskTermsSeen = signal(false);
+  deskAgree = false;
   readonly att = signal<Attendance | null>(null);
   readonly courseForm = signal<Partial<Course> | null>(null);
   readonly selected = signal<Student | null>(null);
@@ -443,7 +466,7 @@ export class SchoolPage implements ViewWillEnter {
     }
   }
   async declineBooking(b: SchoolBooking) {
-    const reason = await this.ui.prompt('Decline booking', 'Reason (the client sees it). The booking fee is kept and counts if they book again.');
+    const reason = await this.ui.prompt('Decline booking', 'Reason (the client sees it). The booking fee is kept and counts if they book again within 3 months.');
     if (!reason) return;
     try {
       await this.data.declineSchoolBooking(b.id, reason);
@@ -499,6 +522,9 @@ export class SchoolPage implements ViewWillEnter {
   }
   editStudent(s: Student | null) {
     this.selected.set(null);
+    this.deskTermsOpen.set(false);
+    this.deskTermsSeen.set(false);
+    this.deskAgree = false;
     const first = this.data.courses().find((c) => c.active);
     this.studentForm.set(s ? { ...s } : { status: 'active', start_date: ymd(new Date()), course_id: first?.id, total_fee: first ? this.courseTotal(first) : 0, teacher_id: null });
   }
@@ -509,9 +535,10 @@ export class SchoolPage implements ViewWillEnter {
   async saveStudent(f: Partial<Student>) {
     if (!f.name?.trim() || !f.course_id) return this.ui.toast('Enter the name and course', 'danger');
     const dropped = f.status === 'dropped';
+    if (!f.id && !this.deskAgree) return this.ui.toast('The student must read and agree to the terms and conditions first', 'danger');
     if (dropped && !f.end_reason?.trim()) return this.ui.toast('Please give the reason they dropped out', 'danger');
     try {
-      await this.data.saveStudent({ ...f, name: f.name.trim(), total_fee: Number(f.total_fee), teacher_id: f.teacher_id || null,
+      await this.data.saveStudent({ ...f, ...(f.id ? {} : { terms_version: SCHOOL_TERMS_VERSION, terms_accepted_at: new Date().toISOString(), terms_accepted_by: this.auth.me()?.name ?? null }), name: f.name.trim(), total_fee: Number(f.total_fee), teacher_id: f.teacher_id || null,
         ...(f.status === 'active' ? { ended_at: null, end_reason: null }
           : { ended_at: f.ended_at || (dropped ? ymd(new Date()) : null), end_reason: f.end_reason?.trim() || null }) });
       this.studentForm.set(null);

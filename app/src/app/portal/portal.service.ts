@@ -50,6 +50,7 @@ export interface SchoolBooking {
   preferred_start: string | null; notes: string | null; response_note: string | null;
   fee_total: number; credit_used: number; paid: number; due: number;
   created_at: string; held_at: string | null; answered_at: string | null;
+  terms_version?: string | null; terms_accepted_at?: string | null;
   items: SchoolBookingItem[];
 }
 export interface SchoolInfo {
