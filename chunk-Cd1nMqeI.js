@@ -1,0 +1,1 @@
+import{m as $}from"./main-FPFX5CA2.js";var t=$(`Browser`,{web:()=>import(`./chunk-E4Dmj_C7.js`).then(e=>new e.BrowserWeb)});export{t as Browser};

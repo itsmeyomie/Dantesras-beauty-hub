@@ -1,0 +1,1 @@
+import{m as $}from"./main-FPFX5CA2.js";var o=$(`LiveUpdate`,{web:()=>import(`./chunk-B8cDUbzg.js`).then(t=>new t.LiveUpdateWeb)});export{o as LiveUpdate};

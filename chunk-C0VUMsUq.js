@@ -1,1 +1,0 @@
-import{m as $}from"./main-QNOMPL23.js";var o=$(`LiveUpdate`,{web:()=>import(`./chunk-BZGnnW3g.js`).then(t=>new t.LiveUpdateWeb)});export{o as LiveUpdate};

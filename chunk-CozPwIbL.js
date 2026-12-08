@@ -1,1 +1,0 @@
-import{m as $}from"./main-QNOMPL23.js";var t=$(`Browser`,{web:()=>import(`./chunk-CZurF2Hi.js`).then(e=>new e.BrowserWeb)});export{t as Browser};

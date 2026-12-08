@@ -1,0 +1,1 @@
+import{m as $}from"./main-FPFX5CA2.js";var o=$(`App`,{web:()=>import(`./chunk-CHN4Euqw.js`).then(e=>new e.AppWeb)});export{o as App};
