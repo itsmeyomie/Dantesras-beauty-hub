@@ -445,3 +445,40 @@ textarea.p-input { min-height: 84px; resize: vertical; }
   border-radius: 16px; border: 1.5px solid var(--p-line); background: #fff; font: 600 .95rem 'Inter', sans-serif; color: var(--p-ink); cursor: pointer; }
 .p-or { display: flex; align-items: center; gap: 10px; margin: 18px 0 8px; color: var(--p-muted); font-size: .8rem; }
 .p-or::before, .p-or::after { content: ''; flex: 1; height: 1px; background: var(--p-line); }
+
+/* ---------- Christmas mode (class "xmas" is set by core/season.ts, 1 Dec 2026 – 2 Jan 2027) ---------- */
+html.xmas {
+  --xmas-green: #1f6b3a;
+  --xmas-gold: #f1d27a;
+  ion-toolbar { position: relative; }
+  ion-toolbar::after {
+    content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 4px; z-index: 10; pointer-events: none;
+    background: repeating-linear-gradient(90deg, #1f6b3a 0 16px, #f1d27a 16px 22px, #7b1e2e 22px 38px);
+  }
+  body::before {
+    content: ''; position: fixed; left: 0; top: -200px; width: 100%; height: calc(100% + 200px); z-index: 9; pointer-events: none; opacity: .85;
+    background-image:
+      radial-gradient(2px 2px at 20px 30px, #e6eef8, transparent), radial-gradient(2px 2px at 60px 110px, #e6eef8, transparent),
+      radial-gradient(3px 3px at 110px 50px, #e6eef8, transparent), radial-gradient(2px 2px at 150px 150px, #e6eef8, transparent),
+      radial-gradient(2px 2px at 180px 20px, #e6eef8, transparent), radial-gradient(3px 3px at 30px 170px, #e6eef8, transparent);
+    background-size: 200px 200px;
+    animation: xmas-snow 18s linear infinite;
+  }
+  .p-hey::after { content: '  Merry Christmas!'; color: var(--xmas-green); font-weight: 600; }
+  .p-tabs a.book ion-icon { background: var(--xmas-green); box-shadow: 0 6px 14px rgba(31, 107, 58, .35); }
+  .p-hero { box-shadow: inset 0 -6px 0 0 var(--xmas-gold); }
+}
+@keyframes xmas-snow { to { transform: translateY(200px); } }
+@media (prefers-reduced-motion: reduce) { html.xmas body::before { animation: none; } }
+
+/* offer banner (school offers) */
+.p-offer {
+  background: #1f6b3a; color: #fff; border-radius: 16px; padding: 14px 16px; margin: 14px 0; position: relative; overflow: hidden;
+  box-shadow: 0 6px 16px rgba(31, 107, 58, .25);
+}
+.p-offer .k { font-size: .78rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #f1d27a; }
+.p-offer .t { font-family: 'Playfair Display', Georgia, serif; font-size: 1.15rem; font-weight: 700; margin: 4px 0 6px; line-height: 1.25; }
+.p-offer .d { font-size: .85rem; color: #e6f3ea; }
+.p-offer ion-icon { position: absolute; right: 12px; top: 12px; font-size: 26px; color: #f1d27a; }
+.p-offer-tag { display: inline-block; background: #f1d27a; color: #4a3200; border-radius: 8px; padding: 2px 9px; font-size: .78rem; font-weight: 700; }
+.p-save { background: #e6f4ea; color: #14532d; border-radius: 12px; padding: 10px 12px; margin: 10px 0; font-weight: 600; font-size: .9rem; }

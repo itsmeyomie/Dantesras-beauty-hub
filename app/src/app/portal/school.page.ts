@@ -12,6 +12,7 @@ import { StkPushComponent } from '../core/stk-push.component';
 import { KshPipe, Ui, ymd } from '../core/ui';
 import { PCourse, PortalService, SchoolBooking, SchoolInfo, bookingFee, courseTotal } from './portal.service';
 import { PortalTabsComponent } from './portal-tabs.component';
+import { OfferBannerComponent } from './offer-banner.component';
 
 const APP_STATUS: Record<string, { label: string; tone: string }> = {
   requested: { label: 'Application received', tone: 'wait' },
@@ -32,7 +33,7 @@ type Step = 'form' | 'pay' | 'done';
 @Component({
   selector: 'app-portal-school',
   host: { class: 'portal' },
-  imports: [FormsModule, DatePipe, KshPipe, IonHeader, IonToolbar, IonTitle, IonContent, IonIcon, IonModal, StkPushComponent, PortalTabsComponent, CourseProgressComponent, AttendanceListComponent],
+  imports: [FormsModule, DatePipe, KshPipe, IonHeader, IonToolbar, IonTitle, IonContent, IonIcon, IonModal, StkPushComponent, PortalTabsComponent, CourseProgressComponent, AttendanceListComponent, OfferBannerComponent],
   template: `
     <ion-header><ion-toolbar><ion-title>School</ion-title></ion-toolbar></ion-header>
     <ion-content>
@@ -44,6 +45,8 @@ type Step = 'form' | 'pay' | 'done';
           </div>
           <p style="margin-top:14px">Hands-on training at the salon, Monday – Friday from 9:00 am. Learn on real clients with your teacher.</p>
         </section>
+
+        <app-offer-banner />
 
         @if (info(); as s) {
           @if (s.credit > 0) {
@@ -136,7 +139,7 @@ type Step = 'form' | 'pay' | 'done';
           <div class="p-card" data-testid="course" [attr.data-course]="c.name" [style.box-shadow]="isPicked(c) ? 'inset 0 0 0 2px var(--p-maroon)' : null">
             <div class="p-row" style="align-items:flex-start">
               <div class="p-spacer">
-                <div class="p-serif" style="font-size:1.15rem;font-weight:700">{{ c.name }}</div>
+                <div class="p-serif" style="font-size:1.15rem;font-weight:700">{{ c.name }} @if (offerOf(c); as o) { <span class="p-offer-tag" data-testid="course-offer">{{ o.pct }}% off</span> }</div>
                 <div class="p-muted p-small" style="margin-top:4px"><ion-icon name="time-outline" style="vertical-align:-2px"></ion-icon> {{ c.duration_value }} {{ c.duration_unit }}</div>
               </div>
               <div style="text-align:right">
@@ -186,6 +189,13 @@ type Step = 'form' | 'pay' | 'done';
                   @if (creditToUse() > 0) { <div class="p-list-line"><span>From an earlier booking</span><span>− {{ creditToUse() | ksh }}</span></div> }
                   <div class="p-list-line total"><span>To pay now</span><span data-testid="book-to-pay">{{ toPay() | ksh }}</span></div>
                 </div>
+                @if (offerCourses().length) {
+                  @if (saving() > 0) {
+                    <div class="p-save" data-testid="offer-saving">Offer applied. You save <span data-testid="offer-saving-amount">{{ saving() | ksh }}</span> on the course fees. Pay the booking fee by {{ offerUntil() }} to keep it.</div>
+                  } @else {
+                    <div class="p-note" data-testid="offer-hint">Choose a start date in {{ offerMonth() }} to get the offer ({{ offerCourses().join(' and ') }}).</div>
+                  }
+                }
                 <label class="p-field"><span>Student's full name</span><input class="p-input" [(ngModel)]="f.name" data-testid="book-name" /></label>
                 <label class="p-field"><span>Student's phone</span><input class="p-input" type="tel" inputmode="tel" [(ngModel)]="f.phone" data-testid="book-phone" /></label>
                 <label class="p-field"><span>Email (optional)</span><input class="p-input" type="email" [(ngModel)]="f.email" /></label>
@@ -259,6 +269,30 @@ export class PortalSchoolPage implements ViewWillEnter, ViewDidLeave {
   readonly creditToUse = computed(() => Math.min(this.info()?.credit ?? 0, this.feeTotal()));
   readonly toPay = computed(() => this.feeTotal() - this.creditToUse());
   readonly today = ymd(new Date());
+  /** the offer for a course (shown as a tag) */
+  offerOf(c: PCourse) {
+    return this.p.offers().find((o) => o.course_id === c.id) ?? null;
+  }
+  /** picked courses that have an offer */
+  offerCourses() {
+    return this.picked().filter((c) => this.offerOf(c)).map((c) => c.name);
+  }
+  /** the saving on the whole course fees, for the chosen start date */
+  saving() {
+    const start = this.f.preferred_start;
+    return Math.round(this.picked().reduce((t, c) => {
+      const o = this.offerOf(c);
+      return o && start && start >= o.start_from && start <= o.start_to ? t + (courseTotal(c) * Number(o.pct)) / 100 : t;
+    }, 0));
+  }
+  offerUntil() {
+    const o = this.p.offers()[0];
+    return o ? new Date(new Date(o.book_until).getTime() - 60_000).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'Africa/Nairobi' }) : '';
+  }
+  offerMonth() {
+    const o = this.p.offers()[0];
+    return o ? new Date(o.start_from + 'T12:00:00').toLocaleDateString('en-GB', { month: 'long' }) : '';
+  }
   readonly terms = SCHOOL_TERMS;
   readonly termsTitle = SCHOOL_TERMS_TITLE;
   readonly termsOpen = signal(false);
@@ -288,6 +322,7 @@ export class PortalSchoolPage implements ViewWillEnter, ViewDidLeave {
   async load(quiet = false) {
     try {
       await this.p.loadCatalog();
+      void this.p.loadOffers();
       if (this.p.signedIn()) {
         if (!this.p.me()) await this.p.loadMe();
         this.info.set(this.norm(await this.p.school()));

@@ -10,6 +10,7 @@ import { MODULES } from './staff/more.page';
 import { APP_AUTH_CALLBACK, GOOGLE_FOR_KEY } from './portal/portal.service';
 import { AppControlService } from './core/app-control.service';
 import { LiveUpdateService } from './core/live-update.service';
+import { applySeason } from './core/season';
 
 interface Tab { label: string; url: string; icon: string; query?: Record<string, string>; area?: string; }
 
@@ -192,6 +193,7 @@ export class AppComponent implements OnInit {
   });
 
   constructor() {
+    applySeason();
     addIcons({ barChartOutline, schoolOutline, speedometerOutline, calendarOutline, cashOutline, peopleOutline, appsOutline, storefrontOutline, sunnyOutline, walletOutline, personOutline, sparklesOutline, logOutOutline });
     window.addEventListener('resize', () => this.wide.set(window.innerWidth >= 992));
     this.ctl.start(); // before the first page opens

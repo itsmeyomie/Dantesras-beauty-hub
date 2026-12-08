@@ -17,6 +17,8 @@ export interface PVariant { id: string; name: string; price: number; }
 export interface PService { id: string; name: string; price: number; price_type: 'fixed' | 'range' | 'from'; max_price: number | null; variants: PVariant[]; }
 export interface PCategory { id: string; name: string; client_type: 'kids' | 'adult' | 'any'; services: PService[]; }
 export interface PCourse { id: string; name: string; fee: number; fee_type: 'total' | 'monthly'; duration_value: number; duration_unit: 'weeks' | 'months'; booking_fee?: number; }
+/** an open school offer (e.g. January intake: a % off the whole course fee) */
+export interface PromoOffer { id: number; name: string; course_id: string; course: string; pct: number; book_until: string; start_from: string; start_to: string; }
 export interface Catalog {
   categories: PCategory[];
   stylists: { id: string; name: string; photo?: string | null; specialty?: string | null }[];
@@ -42,6 +44,7 @@ export interface MyBooking {
 export interface SchoolBookingItem {
   id: string; course_id: string; course: string; booking_fee: number; course_total: number;
   student_id: string | null; discount: number | null; total_fee: number | null; teacher: string | null;
+  offer_name?: string | null; offer_pct?: number | null;
 }
 export type SchoolBookingStatus = 'awaiting_fee' | 'held' | 'accepted' | 'declined' | 'cancelled';
 export interface SchoolBooking {
@@ -126,6 +129,15 @@ export class PortalService {
   }
 
   // ---------- menu ----------
+  /** open school offers (empty on an older server) */
+  readonly offers = signal<PromoOffer[]>([]);
+  async loadOffers() {
+    try {
+      this.offers.set((await this.call<PromoOffer[]>('portal_offers', {})) ?? []);
+    } catch {
+      this.offers.set([]);
+    }
+  }
   async loadCatalog(force = false): Promise<Catalog> {
     if (this.catalog() && !force) return this.catalog()!;
     const c = await this.call<Catalog>('portal_catalog', {});

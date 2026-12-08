@@ -110,6 +110,7 @@ export interface Attendance { summary: AttSummary | null; days: AttDay[]; }
 export interface SchoolBookingItem {
   id: string; course_id: string; course: string; booking_fee: number; course_total: number;
   student_id: string | null; discount: number | null; total_fee: number | null; teacher: string | null;
+  offer_name?: string | null; offer_pct?: number | null;
 }
 export interface SchoolBooking {
   id: string; booking_no: string; status: 'awaiting_fee' | 'held' | 'accepted' | 'declined' | 'cancelled'; name: string;

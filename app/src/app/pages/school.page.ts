@@ -62,6 +62,7 @@ interface Accepting { b: SchoolBooking; start: string; note: string; items: Acce
               <div class="row"><strong>{{ b.booking_no }} · {{ b.name }}</strong><span class="muted">{{ b.phone }}</span><span class="spacer"></span>
                 <span class="pill {{ b.status === 'held' ? 'confirmed' : 'requested' }}" data-testid="sb-status">{{ b.status === 'held' ? 'Fee paid – place held' : 'Waiting for booking fee' }}</span></div>
               <div class="small" style="margin-top:6px">Courses: <strong>{{ names(b) }}</strong></div>
+              @if (offerLabel(b); as ol) { <div class="small" data-testid="sb-offer"><span class="pill confirmed">{{ ol }}</span></div> }
               <div class="small">Booking fee: <strong data-testid="sb-paid">{{ b.paid + b.credit_used | ksh }} of {{ b.fee_total | ksh }}</strong>
                 @if (b.credit_used > 0) { <span class="muted"> ({{ b.credit_used | ksh }} from an earlier booking)</span> }</div>
               <div class="small">Wants to start: <strong>{{ b.preferred_start ? (b.preferred_start | date: 'd MMM y') : 'not given' }}</strong> · booked {{ b.created_at | date: 'd MMM HH:mm' }}</div>
@@ -421,10 +422,15 @@ export class SchoolPage implements ViewWillEnter {
   pastLabel(s: string) {
     return s === 'accepted' ? 'Accepted' : s === 'declined' ? 'Declined – fee kept' : 'Cancelled by client';
   }
+  /** e.g. "Offer: January intake 12.5% off Hairdressing" */
+  offerLabel(b: SchoolBooking) {
+    const o = b.items.filter((i) => i.offer_pct);
+    return o.length ? `Offer: ${o[0].offer_name} · ${o.map((i) => `${Number(i.offer_pct)}% off ${i.course}`).join(', ')}` : '';
+  }
   openAccept(b: SchoolBooking) {
     this.accepting.set({
       b, note: '', start: b.preferred_start ?? ymd(new Date()),
-      items: b.items.map((i) => ({ ...i, off: null, mode: 'ksh', teacher_id: null })),
+      items: b.items.map((i) => ({ ...i, off: i.offer_pct ?? null, mode: i.offer_pct ? 'pct' : 'ksh', teacher_id: null })),
     });
   }
   disc(it: AcceptItem) {

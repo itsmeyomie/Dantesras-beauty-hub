@@ -10,6 +10,7 @@ import {
 import { Ui, ksh } from '../core/ui';
 import { MyBooking, PortalService, STATUS_TEXT } from './portal.service';
 import { PortalTabsComponent } from './portal-tabs.component';
+import { OfferBannerComponent } from './offer-banner.component';
 import { NotifyService } from '../core/notify.service';
 
 const CAT_ICONS: Record<string, string> = {
@@ -20,7 +21,7 @@ const CAT_ICONS: Record<string, string> = {
 @Component({
   selector: 'app-portal-home',
   host: { class: 'portal' },
-  imports: [IonContent, IonIcon, IonRefresher, IonRefresherContent, RouterLink, DatePipe, PortalTabsComponent],
+  imports: [IonContent, IonIcon, IonRefresher, IonRefresherContent, RouterLink, DatePipe, PortalTabsComponent, OfferBannerComponent],
   template: `
     <ion-content>
       <ion-refresher slot="fixed" (ionRefresh)="refresh($event)"><ion-refresher-content></ion-refresher-content></ion-refresher>
@@ -35,6 +36,8 @@ const CAT_ICONS: Record<string, string> = {
         </div>
         <p class="p-hey">Hey <b>{{ p.firstName() || 'beautiful' }}</b>,</p>
         <h1 class="p-display" data-testid="brand-title">Bo<span class="p-oo tint"></span>k your <strong class="blk">beauty moment</strong></h1>
+
+        <a routerLink="/portal/school" style="text-decoration:none;display:block"><app-offer-banner /></a>
 
         <div class="p-chips" style="margin-top:16px">
           <button class="p-chip on">All</button>
@@ -173,6 +176,7 @@ export class PortalHomePage implements ViewWillEnter {
   async load() {
     try {
       await this.p.loadCatalog();
+      void this.p.loadOffers();
       if (this.p.signedIn()) {
         if (!this.p.me()) await this.p.loadMe();
         this.bookings.set(await this.p.bookings());
