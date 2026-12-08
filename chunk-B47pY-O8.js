@@ -1,1 +1,0 @@
-import{m as $}from"./main-FPFX5CA2.js";var t=$(`Share`,{web:()=>import(`./chunk-C11uLYXr.js`).then(r=>new r.ShareWeb)});export{t as Share};
