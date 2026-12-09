@@ -28,3 +28,6 @@ change needs a new native part (a new Capacitor plugin, a change in `android/`, 
 - The Me page shows `App android 2.8 (20) · screens <id>` – the id tells which screens a phone runs.
 - Debug / TEST builds show `screens dev` and never update from the website; test with
   `device-tests/live-server.mjs` + `device-tests/live-update-on-phone.mjs`.
+
+## Keep 404.html
+After copying webout into the gh-pages clone, run `cp index.html 404.html` there. Without it, opening a deep link (e.g. /portal) in a browser shows GitHub 404 (lost once, fixed 2026-12-09).
