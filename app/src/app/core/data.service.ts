@@ -293,6 +293,12 @@ export class DataService {
   saleReceipt(saleId: string) {
     return this.rpc<import('./receipt').Receipt>('sale_receipt', { p_sale: saleId });
   }
+  schoolReceipt(paymentId: string) {
+    return this.rpc<import('./receipt').SchoolReceipt>('school_receipt', { p_payment: paymentId });
+  }
+  schoolReceiptList(studentId: string | null, bookingId: string | null) {
+    return this.rpc<import('./receipt').SchoolReceiptRow[]>('school_receipt_list', { p_student: studentId, p_booking: bookingId });
+  }
   receiptList(from: string, to: string, term?: string) {
     return this.rpc<import('./receipt').ReceiptRow[]>('receipt_list', { p_from: from, p_to: to, p_term: term || null });
   }

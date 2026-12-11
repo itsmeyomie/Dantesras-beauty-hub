@@ -9,6 +9,8 @@ import { AttendanceListComponent, CourseProgressComponent } from '../core/course
 import { AttDay } from '../core/models';
 import { SCHOOL_TERMS, SCHOOL_TERMS_TITLE, SCHOOL_TERMS_VERSION } from '../core/school-terms';
 import { StkPushComponent } from '../core/stk-push.component';
+import { SchoolReceiptRow } from '../core/receipt';
+import { SchoolReceiptSheetComponent } from '../core/school-receipt-sheet.component';
 import { KshPipe, Ui, ymd } from '../core/ui';
 import { PCourse, PortalService, SchoolBooking, SchoolInfo, bookingFee, courseTotal } from './portal.service';
 import { PortalTabsComponent } from './portal-tabs.component';
@@ -33,7 +35,7 @@ type Step = 'form' | 'pay' | 'done';
 @Component({
   selector: 'app-portal-school',
   host: { class: 'portal' },
-  imports: [FormsModule, DatePipe, KshPipe, IonHeader, IonToolbar, IonTitle, IonContent, IonIcon, IonModal, StkPushComponent, PortalTabsComponent, CourseProgressComponent, AttendanceListComponent, OfferBannerComponent],
+  imports: [FormsModule, DatePipe, KshPipe, IonHeader, IonToolbar, IonTitle, IonContent, IonIcon, IonModal, StkPushComponent, PortalTabsComponent, CourseProgressComponent, AttendanceListComponent, OfferBannerComponent, SchoolReceiptSheetComponent],
   template: `
     <ion-header><ion-toolbar><ion-title>School</ion-title></ion-toolbar></ion-header>
     <ion-content>
@@ -116,6 +118,17 @@ type Step = 'form' | 'pay' | 'done';
                 @if (b.status === 'awaiting_fee' || b.status === 'held') {
                   <button class="p-link" (click)="cancelBooking(b)" data-testid="book-cancel">Cancel booking</button>
                 }
+              </div>
+            }
+          }
+          @if (receipts().length) {
+            <div class="p-h2">My receipts</div>
+            @for (x of receipts(); track x.id) {
+              <div class="p-card" data-testid="my-receipt" [attr.data-no]="x.receipt_no">
+                <div class="p-row"><div class="p-spacer"><div style="font-weight:700">{{ x.receipt_no }} · {{ x.label }}</div>
+                  <div class="p-muted p-small">{{ x.paid_at | date: 'd MMM y, HH:mm' }}</div></div>
+                  <strong>{{ x.amount | ksh }}</strong></div>
+                <button class="p-link" (click)="recOpen.set(x.id)" data-testid="my-receipt-open">Open receipt</button>
               </div>
             }
           }
@@ -248,6 +261,7 @@ type Step = 'form' | 'pay' | 'done';
         </div>
       </div>
     }
+    <app-school-receipt-sheet [paymentId]="recOpen()" [load]="loadReceipt" (closed)="recOpen.set(null)" />
     <app-portal-tabs />
   `,
 })
@@ -256,6 +270,9 @@ export class PortalSchoolPage implements ViewWillEnter, ViewDidLeave {
   private ui = inject(Ui);
   private router = inject(Router);
   readonly info = signal<SchoolInfo | null>(null);
+  readonly receipts = signal<SchoolReceiptRow[]>([]);
+  readonly recOpen = signal<string | null>(null);
+  readonly loadReceipt = (id: string) => this.p.schoolReceipt(id);
   readonly paying = signal<SchoolInfo['enrolments'][number] | null>(null);
   readonly pickedIds = signal<string[]>([]);
   readonly booking = signal(false);
@@ -326,6 +343,7 @@ export class PortalSchoolPage implements ViewWillEnter, ViewDidLeave {
       if (this.p.signedIn()) {
         if (!this.p.me()) await this.p.loadMe();
         this.info.set(this.norm(await this.p.school()));
+        this.receipts.set(await this.p.schoolReceipts().catch(() => []));
       } else this.info.set(null);
     } catch (e) {
       if (!quiet) this.ui.error(e);

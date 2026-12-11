@@ -6,6 +6,7 @@ import { documentTextOutline, logoWhatsapp, printOutline } from 'ionicons/icons'
 import { DataService } from './data.service';
 import { methodLabel } from './models';
 import { Receipt, SALON, printReceipt, savePdf, sendWhatsApp } from './receipt';
+import { RECEIPT_STYLES, SITE, brandImages } from './receipt-brand';
 import { KshPipe, Ui } from './ui';
 import { PayEditSheetComponent } from './pay-edit-sheet.component';
 import { SaleDateSheetComponent } from './sale-date-sheet.component';
@@ -24,31 +25,43 @@ import { SaleDateSheetComponent } from './sale-date-sheet.component';
         <ion-content class="ion-padding">
           @if (r(); as r) {
             <div class="rc" data-testid="receipt">
-              <div class="c"><b class="nm">{{ salon.name }}</b><br><span class="s">{{ salon.place }}</span></div>
-              <div class="c no"><b data-testid="receipt-no">Receipt {{ r.receipt_no }}</b><br><span class="s">{{ r.sold_at | date: 'd MMM y, HH:mm' }}</span></div>
-              @if (r.status === 'void') { <div class="c void">VOID – {{ r.void_reason }}</div> }
-              <hr>
-              <div class="ln"><span>Client</span><span data-testid="receipt-client">{{ r.client }}</span></div>
-              @if (r.served_by.length) {
-                <div class="ln"><span>Served by</span><span data-testid="receipt-served">{{ served(r) }}</span></div>
-              }
-              <hr>
-              @for (i of r.items; track $index) {
-                <div class="ln" data-testid="receipt-item"><span>{{ i.name }}{{ i.qty != 1 ? ' ×' + i.qty : '' }}</span><span>{{ i.line_total | ksh }}</span></div>
-              }
-              <hr>
-              <div class="ln"><span>Subtotal</span><span>{{ r.subtotal | ksh }}</span></div>
-              @if (r.discount > 0) { <div class="ln"><span>Discount</span><span>− {{ r.discount | ksh }}</span></div> }
-              @if (r.transport_fee > 0) { <div class="ln"><span>Transport (home service)</span><span>{{ r.transport_fee | ksh }}</span></div> }
-              <div class="ln b"><span>TOTAL</span><span data-testid="receipt-total">{{ r.total | ksh }}</span></div>
-              <hr>
-              @for (p of r.payments; track $index) {
-                <div class="ln"><span>{{ p.kind === 'deposit' ? 'Deposit · ' : p.kind === 'debt' ? 'Paid later · ' : '' }}{{ label(p.method) }}{{ p.mpesa_ref ? ' (…' + p.mpesa_ref + ')' : '' }}</span><span>{{ p.amount | ksh }}</span></div>
-              }
-              <div class="ln b"><span>Paid</span><span data-testid="receipt-paid">{{ r.paid | ksh }}</span></div>
-              @if (r.balance > 0) { <div class="ln b due"><span>Balance to pay</span><span>{{ r.balance | ksh }}</span></div> }
-              <hr>
-              <div class="c s">{{ salon.thanks }}</div>
+              <div class="top">
+                @if (img().logo) { <img [src]="img().logo" alt="Dantesras logo"> }
+                <span class="nm">{{ salon.name }}</span><span class="pl">{{ salon.place }}</span>
+              </div>
+              <div class="gold"></div>
+              <div class="in">
+                <div class="c"><div class="ttl">R E C E I P T</div><span class="s" data-testid="receipt-no">No. {{ r.receipt_no }}</span><span class="s"> · {{ r.sold_at | date: 'd MMM y, HH:mm' }}</span></div>
+                @if (r.status === 'void') { <div class="c void">VOID – {{ r.void_reason }}</div> }
+                <hr>
+                <div class="ln"><span>Client</span><span class="b" data-testid="receipt-client">{{ r.client }}</span></div>
+                @if (r.served_by.length) {
+                  <div class="ln"><span>Served by</span><span data-testid="receipt-served">{{ served(r) }}</span></div>
+                }
+                <hr>
+                <div class="lab">Services</div>
+                @for (i of r.items; track $index) {
+                  <div class="ln" data-testid="receipt-item"><span>{{ i.name }}{{ i.qty != 1 ? ' ×' + i.qty : '' }}</span><span>{{ i.line_total | ksh }}</span></div>
+                }
+                <hr>
+                <div class="ln"><span>Subtotal</span><span>{{ r.subtotal | ksh }}</span></div>
+                @if (r.discount > 0) { <div class="ln"><span>Discount</span><span>− {{ r.discount | ksh }}</span></div> }
+                @if (r.transport_fee > 0) { <div class="ln"><span>Transport (home service)</span><span>{{ r.transport_fee | ksh }}</span></div> }
+                <div class="tot ln b"><span>TOTAL</span><span data-testid="receipt-total">{{ r.total | ksh }}</span></div>
+                <div style="margin-top:6px">
+                @for (p of r.payments; track $index) {
+                  <div class="ln"><span>{{ p.kind === 'deposit' ? 'Deposit · ' : p.kind === 'debt' ? 'Paid later · ' : '' }}{{ label(p.method) }}{{ p.mpesa_ref ? ' (…' + p.mpesa_ref + ')' : '' }}</span><span>{{ p.amount | ksh }}</span></div>
+                }
+                </div>
+                <div class="ln b"><span>Paid</span><span data-testid="receipt-paid">{{ r.paid | ksh }}</span></div>
+                @if (r.balance > 0) { <div class="bal ln"><span>BALANCE TO PAY</span><span class="b">{{ r.balance | ksh }}</span></div> }
+                <hr>
+                <div class="qr" data-testid="receipt-qr">
+                  @if (img().qr) { <img [src]="img().qr" alt="QR code to the Dantesras app"> }
+                  <div><b>Scan to book your next visit</b><br>Dantesras Beauty Hub app</div>
+                </div>
+                <div class="ft"><b>{{ salon.thanks }}</b></div>
+              </div>
             </div>
             <div class="acts">
               <ion-button expand="block" (click)="pdf(r)" [disabled]="busy()" data-testid="receipt-pdf"><ion-icon slot="start" name="document-text-outline"></ion-icon>PDF</ion-button>
@@ -66,19 +79,7 @@ import { SaleDateSheetComponent } from './sale-date-sheet.component';
       </ng-template>
     </ion-modal>
   `,
-  styles: `
-    .rc { max-width: 340px; margin: 0 auto; background: #fff; border: 1px solid rgba(0,0,0,.1); border-radius: 12px; padding: 16px; font-size: .9rem; color: #161214;
-      box-shadow: 0 6px 18px rgba(0,0,0,.06); }
-    .c { text-align: center; } .nm { font-size: 1.1rem; } .s { font-size: .78rem; color: #6b6266; } .no { margin-top: 8px; }
-    .void { color: #b3261e; font-weight: 700; margin-top: 6px; }
-    hr { border: 0; border-top: 1px dashed rgba(0,0,0,.3); margin: 10px 0; }
-    .ln { display: flex; justify-content: space-between; gap: 12px; padding: 2px 0; } .ln span:last-child { text-align: right; white-space: nowrap; }
-    .ln span:first-child { overflow-wrap: anywhere; }
-    .b { font-weight: 700; } .due { color: #7b1e2e; }
-    .acts { max-width: 340px; margin: 14px auto 0; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
-    .acts ion-button { margin: 0; }
-    @media (max-width: 360px) { .acts { grid-template-columns: 1fr; } }
-  `,
+  styles: [RECEIPT_STYLES],
 })
 export class ReceiptSheetComponent {
   private data = inject(DataService);
@@ -91,10 +92,12 @@ export class ReceiptSheetComponent {
   readonly editDate = signal<string | null>(null);
   readonly canDate = signal(false);
   readonly salon = SALON;
+  readonly img = signal<{ logo: string | null; qr: string | null }>({ logo: null, qr: null });
   readonly label = methodLabel;
 
   constructor() {
     addIcons({ documentTextOutline, logoWhatsapp, printOutline });
+    void brandImages(SITE).then((i) => this.img.set(i));
     effect(() => {
       const id = this.saleId();
       this.r.set(null);

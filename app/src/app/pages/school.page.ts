@@ -16,6 +16,8 @@ import { NotConfiguredComponent } from '../core/not-configured.component';
 import { PayDialogComponent } from '../core/pay-dialog.component';
 import { KshPipe, Ui, ymd } from '../core/ui';
 import { StaffAuthService } from '../core/staff-auth.service';
+import { SchoolReceiptRow } from '../core/receipt';
+import { SchoolReceiptSheetComponent } from '../core/school-receipt-sheet.component';
 import { SCHOOL_TERMS, SCHOOL_TERMS_TITLE, SCHOOL_TERMS_VERSION } from '../core/school-terms';
 
 type Tab = 'students' | 'attendance' | 'courses' | 'bookings' | 'applications';
@@ -27,7 +29,7 @@ interface Accepting { b: SchoolBooking; start: string; note: string; items: Acce
   imports: [
     FormsModule, DatePipe, KshPipe, IonHeader, IonToolbar, IonButtons, IonMenuButton, IonTitle, IonContent, IonButton, IonIcon,
     IonSegment, IonSegmentButton, IonLabel, IonSearchbar, IonModal, IonItem, IonInput, IonSelect, IonSelectOption, IonTextarea,
-    IonToggle, NotConfiguredComponent, PayDialogComponent, CourseProgressComponent, AttendanceListComponent, SchoolAttendanceComponent,
+    IonToggle, NotConfiguredComponent, PayDialogComponent, CourseProgressComponent, AttendanceListComponent, SchoolAttendanceComponent, SchoolReceiptSheetComponent,
   ],
   template: `
     <ion-header><ion-toolbar>
@@ -71,6 +73,7 @@ interface Accepting { b: SchoolBooking; start: string; note: string; items: Acce
               <div class="small" data-testid="sb-terms" [style.color]="b.terms_accepted_at ? 'var(--ion-color-success-shade, #1a7a4a)' : 'var(--ion-color-danger)'">{{ b.terms_accepted_at ? 'Agreed to the terms (' + b.terms_version + ') on ' + (b.terms_accepted_at | date: 'd MMM y HH:mm') : 'No record of agreeing to the terms (booked before they were added)' }}</div>
               @if (b.notes) { <div class="small muted">Note: {{ b.notes }}</div> }
               <div class="row" style="margin-top:8px">
+                <ion-button size="small" fill="outline" (click)="showReceipts(null, b.id, b.booking_no)" data-testid="sb-receipts">Receipts</ion-button>
                 <ion-button size="small" (click)="openAccept(b)" data-testid="sb-accept">Accept</ion-button>
                 <ion-button size="small" fill="clear" color="danger" (click)="declineBooking(b)" data-testid="sb-decline">Decline</ion-button>
               </div>
@@ -300,6 +303,7 @@ interface Accepting { b: SchoolBooking; start: string; note: string; items: Acce
                 }
                 @if (!feePayments().length && !(s.booking_credit ?? 0)) { <tr><td class="muted">No payments yet.</td></tr> }
               </tbody></table>
+              <ion-button fill="outline" size="small" (click)="showReceipts(s.id, null, s.name)" data-testid="student-receipts">Receipts</ion-button>
               @if (s.phase !== 'upcoming') {
                 <div class="section-title">Attendance</div>
                 <p class="muted small" style="margin:0 0 6px">Tap Change to correct a day (a reason is needed).</p>
@@ -309,6 +313,24 @@ interface Accepting { b: SchoolBooking; start: string; note: string; items: Acce
           </ion-content>
         </ng-template>
       </ion-modal>
+
+      <!-- receipts of a student or a booking -->
+      <ion-modal [isOpen]="!!recList()" (didDismiss)="recList.set(null)">
+        <ng-template>
+          <ion-header><ion-toolbar><ion-title>Receipts · {{ recList()?.title }}</ion-title>
+            <ion-buttons slot="end"><ion-button (click)="recList.set(null)" data-testid="rec-list-close">Close</ion-button></ion-buttons></ion-toolbar></ion-header>
+          <ion-content class="ion-padding">
+            @for (x of recList()?.rows ?? []; track x.id) {
+              <div class="card row" data-testid="rec-row" [attr.data-no]="x.receipt_no">
+                <div><strong>{{ x.receipt_no }}</strong> · {{ x.label }}<div class="small muted">{{ x.paid_at | date: 'd MMM y, HH:mm' }} · {{ mLabel(x.method) }}{{ x.mpesa_ref ? ' (…' + x.mpesa_ref + ')' : '' }}</div></div>
+                <span class="spacer"></span><strong>{{ x.amount | ksh }}</strong>
+                <ion-button size="small" (click)="recOpen.set(x.id)" data-testid="rec-open">Open</ion-button>
+              </div>
+            } @empty { <div class="empty">No payments yet, so no receipts.</div> }
+          </ion-content>
+        </ng-template>
+      </ion-modal>
+      <app-school-receipt-sheet [paymentId]="recOpen()" [load]="loadReceipt" (closed)="recOpen.set(null)" />
 
       <!-- course -->
       <ion-modal [isOpen]="!!courseForm()" (didDismiss)="courseForm.set(null)" class="wide">
@@ -376,6 +398,16 @@ export class SchoolPage implements ViewWillEnter {
   readonly att = signal<Attendance | null>(null);
   readonly courseForm = signal<Partial<Course> | null>(null);
   readonly selected = signal<Student | null>(null);
+  readonly recList = signal<{ title: string; rows: SchoolReceiptRow[] } | null>(null);
+  readonly recOpen = signal<string | null>(null);
+  readonly loadReceipt = (id: string) => this.data.schoolReceipt(id);
+  async showReceipts(student: string | null, booking: string | null, title: string) {
+    try {
+      this.recList.set({ title, rows: await this.data.schoolReceiptList(student, booking) });
+    } catch (e) {
+      this.ui.error(e);
+    }
+  }
   readonly feePayments = signal<Awaited<ReturnType<DataService['studentPayments']>>>([]);
   readonly active = computed(() => this.students().filter((s) => s.status === 'active'));
   readonly collected = computed(() => this.students().reduce((a, s) => a + Number(s.paid ?? 0), 0));

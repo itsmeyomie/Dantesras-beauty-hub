@@ -275,6 +275,12 @@ export class PortalService {
   school() {
     return this.authed<SchoolInfo>('portal_school');
   }
+  schoolReceipts() {
+    return this.authed<import('../core/receipt').SchoolReceiptRow[]>('portal_school_receipts');
+  }
+  schoolReceipt(paymentId: string) {
+    return this.authed<import('../core/receipt').SchoolReceipt>('portal_school_receipt', { p_payment: paymentId });
+  }
   apply(p: Record<string, unknown>) {
     return this.authed<string>('portal_apply_course', { p });
   }

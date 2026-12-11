@@ -59,7 +59,7 @@ test('after checkout: a numbered receipt with PDF, WhatsApp and Print – no com
   await view(page).getByTestId('co-receipt').click();
   const r = page.getByTestId('receipt');
   await expect(r).toBeVisible();
-  await expect(page.getByTestId('receipt-no')).toHaveText(/Receipt DBH-\d{6}/);
+  await expect(page.getByTestId('receipt-no')).toHaveText(/No\. DBH-\d{6}/);
   await expect(page.getByTestId('receipt-client')).toHaveText(guest);
   await expect(r.getByTestId('receipt-item')).toContainText(svc.name);
   await expect(page.getByTestId('receipt-total')).toHaveText('KSh 1,800');
@@ -74,7 +74,7 @@ test('after checkout: a numbered receipt with PDF, WhatsApp and Print – no com
   expect(head).toBe('%PDF-');
 
   // Print opens the print window of a receipt page
-  const printed = page.waitForFunction(() => [...document.querySelectorAll('iframe')].some((f) => (f.contentDocument?.body?.innerText ?? '').includes('Receipt DBH-')));
+  const printed = page.waitForFunction(() => [...document.querySelectorAll('iframe')].some((f) => (f.contentDocument?.body?.innerText ?? '').includes('No. DBH-')));
   await page.getByTestId('receipt-print').click();
   await printed;
 
@@ -116,7 +116,7 @@ test('every staff member finds a receipt on Receipts (old sales are numbered too
   await expect(page.getByTestId('receipt-print')).toBeVisible();
 
   // search by receipt number
-  const no = (await page.getByTestId('receipt-no').innerText()).replace('Receipt ', '');
+  const no = (await page.getByTestId('receipt-no').innerText()).replace(/^(Receipt|No\.) /, '');
   await page.getByTestId('receipt-close').click();
   await page.locator('[data-testid="receipt-search"] input').fill(no);
   await expect(view(page).getByTestId('receipt-row')).toHaveCount(1);
