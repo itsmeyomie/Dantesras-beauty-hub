@@ -1,0 +1,1 @@
+import{m as $}from"./main-LQUF7POD.js";var t=$(`Share`,{web:()=>import(`./chunk-BLa5aXFp.js`).then(r=>new r.ShareWeb)});export{t as Share};
