@@ -2,7 +2,7 @@ import { Component, computed, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import {
-  IonButton, IonButtons, IonCheckbox, IonContent, IonHeader, IonIcon, IonInput, IonItem, IonMenuButton, IonSelect,
+  IonButton, IonButtons, IonCheckbox, IonContent, IonHeader, IonIcon, IonInput, IonItem, IonMenuButton, IonSearchbar, IonSelect,
   IonSelectOption, IonTitle, IonToolbar, ViewWillEnter,
 } from '@ionic/angular';
 import { addIcons } from 'ionicons';
@@ -26,7 +26,7 @@ interface Share { staff_id: string; share_pct: number; }
   selector: 'app-checkout',
   imports: [
     FormsModule, KshPipe, IonHeader, IonToolbar, IonButtons, IonMenuButton, IonTitle, IonContent, IonButton, IonIcon, IonItem,
-    IonInput, IonSelect, IonSelectOption, IonCheckbox, NotConfiguredComponent, ReceiptSheetComponent, PayEditSheetComponent, ClientPickerComponent, ServicePickerComponent, PaymentEntryComponent,
+    IonInput, IonSearchbar, IonSelect, IonSelectOption, IonCheckbox, NotConfiguredComponent, ReceiptSheetComponent, PayEditSheetComponent, ClientPickerComponent, ServicePickerComponent, PaymentEntryComponent,
   ],
   template: `
     <ion-header><ion-toolbar>
@@ -63,10 +63,12 @@ interface Share { staff_id: string; share_pct: number; }
                 <h3>Services</h3>
                 <app-service-picker [clientType]="clientType()" (picked)="addService($event)" />
                 <h3 style="margin-top:14px">Products (e.g. extension hair bought here)</h3>
+                <ion-searchbar placeholder="Search products" [debounce]="100" [value]="productQ()" (ionInput)="productQ.set($any($event).detail.value ?? '')" data-testid="product-search" style="padding:0 0 6px"></ion-searchbar>
                 <div class="row">
                   <ion-item lines="none" class="field" style="flex:2 1 200px">
-                    <ion-select label="Product" labelPlacement="stacked" interface="action-sheet" [(ngModel)]="productId">
-                      @for (p of products(); track p.id) { <ion-select-option [value]="p.id">{{ p.name }} – {{ p.price | ksh }} ({{ p.stock_qty }} left)</ion-select-option> }
+                    <ion-select label="Product" labelPlacement="stacked" interface="action-sheet" [(ngModel)]="productId" data-testid="product-select">
+                      @for (p of filteredProducts(); track p.id) { <ion-select-option [value]="p.id">{{ p.name }} – {{ p.price | ksh }} ({{ p.stock_qty }} left)</ion-select-option> }
+                      @if (!filteredProducts().length) { <ion-select-option [value]="null" disabled>No product matches</ion-select-option> }
                     </ion-select>
                   </ion-item>
                   <ion-item lines="none" class="field" style="flex:0 1 90px"><ion-input label="Qty" labelPlacement="stacked" type="number" min="1" [(ngModel)]="productQty"></ion-input></ion-item>
@@ -199,6 +201,11 @@ export class CheckoutPage implements ViewWillEnter {
 
   readonly activeStaff = computed(() => this.data.staff().filter((s) => s.active));
   readonly products = computed(() => this.data.products().filter((p) => p.status === 'active'));
+  readonly productQ = signal('');
+  readonly filteredProducts = computed(() => {
+    const words = this.productQ().toLowerCase().split(/\s+/).filter(Boolean);
+    return this.products().filter((p) => words.every((w) => p.name.toLowerCase().includes(w)));
+  });
   readonly maxDiscount = computed(() => Number(this.data.setting('max_discount_pct', 10)));
   readonly shareIds = computed(() => this.shares().map((s) => s.staff_id));
   /** main stylists (everyone who did the work except the finishers) */
