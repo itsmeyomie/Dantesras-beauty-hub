@@ -102,7 +102,7 @@ try {
 // ---------------------------------------------------------------------
 // Schema metadata (tables, columns, keys) for the API
 // ---------------------------------------------------------------------
-let meta = { columns: {}, pks: {}, fks: [], relations: [] };
+let meta = { columns: {}, pks: {}, fks: [], relations: [], fnArgArray: {} };
 async function loadMeta() {
   const cols = await db.query(`
     select c.table_name t, c.column_name c from information_schema.columns c
@@ -120,7 +120,14 @@ async function loadMeta() {
     where ns.nspname = 'public' and con.contype in ('p','f')`);
   const rels = await db.query(`
     select table_name n, table_type k from information_schema.tables where table_schema='public' order by table_name`);
-  const m = { columns: {}, pks: {}, fks: [], relations: rels.rows.map((r) => ({ name: r.n, kind: r.k === 'VIEW' ? 'view' : 'table' })) };
+  // which RPC args are native Postgres arrays (text[], uuid[], ...) rather than jsonb – so a bare
+  // JS array is encoded the right way for each (see pgArrayParam/jsonParam below)
+  const fnArgs = await db.query(`
+    select r.routine_name fn, p.parameter_name arg, p.data_type dt from information_schema.parameters p
+    join information_schema.routines r on r.specific_name = p.specific_name
+    where r.routine_schema = 'public' and p.parameter_mode = 'IN' and p.parameter_name is not null`);
+  const m = { columns: {}, pks: {}, fks: [], relations: rels.rows.map((r) => ({ name: r.n, kind: r.k === 'VIEW' ? 'view' : 'table' })), fnArgArray: {} };
+  for (const r of fnArgs.rows) (m.fnArgArray[r.fn] ??= {})[r.arg] = r.dt === 'ARRAY';
   for (const r of cols.rows) (m.columns[r.t] ??= []).push(r.c);
   for (const r of cons.rows) {
     if (r.type === 'p') m.pks[r.tbl] = r.cols.split(',');
@@ -292,6 +299,14 @@ function bodyColumns(table, rows) {
   return [...new Set(rows.flatMap((r) => Object.keys(r)))].filter((c) => valid.has(c));
 }
 const jsonParam = (v) => JSON.stringify(v);
+// an argument whose Postgres type is a native array (text[], uuid[], ...) needs its "{a,b,c}"
+// literal, not a JSON "[...]" one – found from the function's real signature (see loadMeta),
+// never guessed from the JS value, since a jsonb column can just as well hold an array.
+const pgArrayParam = (v) => '{' + v.map((x) => {
+  if (x === null || x === undefined) return 'NULL';
+  const s = String(x);
+  return /[",{}\\\s]/.test(s) ? `"${s.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"` : s;
+}).join(',') + '}';
 
 // ---------------------------------------------------------------------
 // Handlers
@@ -326,7 +341,12 @@ async function handleRestAs(db, req, url, body) {
     const fn = parts[1];
     const args = body && typeof body === 'object' ? body : {};
     const keys = Object.keys(args);
-    const params = keys.map((k) => (args[k] !== null && typeof args[k] === 'object' ? jsonParam(args[k]) : args[k]));
+    const argArrays = meta.fnArgArray[fn] ?? {};
+    const params = keys.map((k) => {
+      const v = args[k];
+      if (v === null || typeof v !== 'object') return v;
+      return Array.isArray(v) && argArrays[k] ? pgArrayParam(v) : jsonParam(v);
+    });
     const sql = `select ${q(fn)}(${keys.map((k, i) => `${q(k)} => $${i + 1}`).join(', ')}) as r`;
     const res = await db.query(sql, params);
     const r = res.rows[0]?.r;
