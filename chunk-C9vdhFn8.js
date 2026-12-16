@@ -1,0 +1,1 @@
+import{m as $}from"./main-O6R7NHHN.js";var o=$(`App`,{web:()=>import(`./chunk-CYcSs3Oy.js`).then(e=>new e.AppWeb)});export{o as App};

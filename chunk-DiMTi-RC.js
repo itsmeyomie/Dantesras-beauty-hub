@@ -1,1 +1,0 @@
-import{m as $}from"./main-LQUF7POD.js";var o=$(`App`,{web:()=>import(`./chunk-03VSMVD8.js`).then(e=>new e.AppWeb)});export{o as App};

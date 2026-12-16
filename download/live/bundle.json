@@ -1,8 +1,8 @@
 {
-  "id": "202612111434",
-  "url": "bundle-202612111434.zip",
-  "checksum": "99cdcaa889205564f03faca6e3f6c6704696a31d8d4683206b8b2677b9590da7",
+  "id": "202612161127",
+  "url": "bundle-202612161127.zip",
+  "checksum": "0ce9805525c6f9b8b2433ff7dd5c6ae6f604fe87d14a855c463e70f411ab5f00",
   "minVersionCode": 20,
-  "note": "Receipts in Dantesras colours with logo and QR; school fee receipts",
-  "published": "2026-12-11T14:35:03.077Z"
+  "note": "Search box for products, matching Services; developer sign-in and former-staff handling",
+  "published": "2026-12-16T11:28:56.681Z"
 }

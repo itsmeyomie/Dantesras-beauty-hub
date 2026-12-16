@@ -1,1 +1,0 @@
-import{m as $}from"./main-LQUF7POD.js";var t=$(`Browser`,{web:()=>import(`./chunk-DnZnUVAm.js`).then(e=>new e.BrowserWeb)});export{t as Browser};
