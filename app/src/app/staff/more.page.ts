@@ -43,7 +43,6 @@ export const MODULES: Module[] = [
   { title: 'Roles', sub: '& screens', url: '/roles', icon: 'key-outline', area: 'roles', group: 'School & owner' },
   { title: 'Reports', sub: 'all', url: '/reports', icon: 'bar-chart-outline', area: 'reports', group: 'School & owner' },
   { title: 'Settings', sub: 'rules, hours', url: '/settings', icon: 'settings-outline', area: 'settings', group: 'School & owner' },
-  { title: 'Developer', sub: 'panel', url: '/dev', icon: 'construct-outline', area: 'dev', group: 'School & owner' },
   { title: 'Client app', sub: 'preview', url: '/portal', icon: 'phone-portrait-outline', area: 'me', group: 'School & owner' },
   { title: 'My profile', sub: 'photo, password', url: '/me', icon: 'person-circle-outline', area: 'me', group: 'Me' },
 ];

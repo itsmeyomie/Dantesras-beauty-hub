@@ -1,4 +1,5 @@
-import { Component, inject, signal } from '@angular/core';
+import { DatePipe } from '@angular/common';
+import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import {
   IonButton, IonButtons, IonContent, IonHeader, IonIcon, IonInput, IonItem, IonMenuButton, IonModal, IonSegment,
@@ -17,7 +18,7 @@ type Period = 'today' | 'week' | 'biweek' | 'month';
 
 @Component({
   selector: 'app-staff',
-  imports: [FormsModule, KshPipe, IonHeader, IonToolbar, IonButtons, IonMenuButton, IonTitle, IonContent, IonButton, IonIcon, IonModal, IonItem, IonInput, IonSelect, IonSelectOption, IonToggle, IonSegment, IonSegmentButton, IonLabel, NotConfiguredComponent, PayBreakdownComponent, TimeOffComponent],
+  imports: [DatePipe, FormsModule, KshPipe, IonHeader, IonToolbar, IonButtons, IonMenuButton, IonTitle, IonContent, IonButton, IonIcon, IonModal, IonItem, IonInput, IonSelect, IonSelectOption, IonToggle, IonSegment, IonSegmentButton, IonLabel, NotConfiguredComponent, PayBreakdownComponent, TimeOffComponent],
   template: `
     <ion-header><ion-toolbar>
       <ion-buttons slot="start"><ion-menu-button></ion-menu-button></ion-buttons>
@@ -38,9 +39,9 @@ type Period = 'today' | 'week' | 'biweek' | 'month';
           </div>
         }
         <div class="card team-list" data-testid="team-list">
-          @if (!balances().length) { <div class="empty">No staff yet.</div> }
-          @for (b of balances(); track b.staff_id) {
-            <button class="tm" (click)="open(b)" [style.opacity]="b.active ? 1 : 0.45" data-testid="team-row">
+          @if (!activeList().length) { <div class="empty">No staff yet.</div> }
+          @for (b of activeList(); track b.staff_id) {
+            <button class="tm" (click)="open(b)" data-testid="team-row">
               <span class="who"><strong>{{ b.name }}</strong><span class="muted small">Paid {{ b.payout_schedule }}</span></span>
               <span class="owed"><span class="muted small">Unpaid</span><strong [class.maroon]="b.unpaid > 0">{{ b.unpaid | ksh }}</strong></span>
               <span class="nums small muted">
@@ -51,6 +52,23 @@ type Period = 'today' | 'week' | 'biweek' | 'month';
             </button>
           }
         </div>
+
+        @if (formerList().length) {
+          <button class="former-toggle" (click)="showFormer.set(!showFormer())" data-testid="former-toggle">
+            {{ showFormer() ? 'Hide' : 'Show' }} former staff ({{ formerList().length }})
+          </button>
+          @if (showFormer()) {
+            <div class="card team-list" data-testid="former-list">
+              @for (b of formerList(); track b.staff_id) {
+                <button class="tm" (click)="open(b)" style="opacity:.6" data-testid="former-row">
+                  <span class="who"><strong>{{ b.name }}</strong>
+                    <span class="muted small">Left {{ b.left_at | date: 'd MMM y' }}{{ b.left_reason ? ' – ' + b.left_reason : '' }}</span></span>
+                  <span class="owed"><span class="muted small">Unpaid</span><strong [class.maroon]="b.unpaid > 0">{{ b.unpaid | ksh }}</strong></span>
+                </button>
+              }
+            </div>
+          }
+        }
       </div>
 
       <!-- add / edit staff -->
@@ -77,6 +95,9 @@ type Period = 'today' | 'week' | 'biweek' | 'month';
                 </ion-item>
                 <ion-item lines="none" class="field"><ion-input label="Basic salary per period (optional)" labelPlacement="stacked" type="number" [(ngModel)]="f.basic_salary"></ion-input></ion-item>
                 <ion-item lines="none" class="field"><ion-toggle [(ngModel)]="f.active">Active</ion-toggle></ion-item>
+                @if (!f.active) {
+                  <ion-item lines="none" class="field"><ion-input label="Why are they leaving? (optional)" labelPlacement="stacked" [(ngModel)]="f.left_reason"></ion-input></ion-item>
+                }
               </div>
               <div class="row" style="margin-top:12px">
                 <span class="spacer"></span>
@@ -133,6 +154,8 @@ type Period = 'today' | 'week' | 'biweek' | 'month';
     .owed strong { font-size: 1.05rem; }
     .nums { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 2px 14px; margin-top: 4px; }
     .nums b { color: #161214; font-weight: 600; }
+    .former-toggle { display: block; width: 100%; text-align: left; background: none; border: 0; font: inherit; color: #8a7f78;
+      padding: 10px 2px; margin: 4px 0; cursor: pointer; }
   `,
 })
 export class StaffPage implements ViewWillEnter {
@@ -145,6 +168,9 @@ export class StaffPage implements ViewWillEnter {
   readonly payouts = signal<Awaited<ReturnType<DataService['staffPayouts']>>>([]);
   readonly overlaps = signal<{ field: string; a: string; b: string; value: string }[]>([]);
   readonly backdateIds = signal<string[]>([]);
+  readonly showFormer = signal(false);
+  readonly activeList = computed(() => this.balances().filter((b) => b.active));
+  readonly formerList = computed(() => this.balances().filter((b) => !b.active));
   period: Period = 'week';
 
   canBackdate() {
@@ -190,6 +216,7 @@ export class StaffPage implements ViewWillEnter {
     if (!f.name?.trim()) return this.ui.toast('Enter a name', 'danger');
     try {
       await this.data.saveStaff({ ...f, name: f.name.trim(), basic_salary: Number(f.basic_salary ?? 0) });
+      if (f.id && !f.active && f.left_reason?.trim()) await this.data.staffSetLeftReason(f.id, f.left_reason.trim());
       this.form.set(null);
       this.ui.toast('Staff saved');
       this.load();

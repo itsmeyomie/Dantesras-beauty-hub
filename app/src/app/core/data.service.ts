@@ -17,7 +17,7 @@ const staffFetch: typeof fetch = (input, init = {}) => {
 };
 
 /** Staff columns the app may read (never the password hash). */
-const STAFF_COLUMNS = 'id, name, phone, roles, basic_salary, payout_schedule, active, created_at, email, photo, specialty, account_status';
+const STAFF_COLUMNS = 'id, name, phone, roles, basic_salary, payout_schedule, active, created_at, email, photo, specialty, account_status, left_at, left_reason';
 
 /** Single gateway to Supabase. Every page talks to the database through here. */
 /** service columns everyone may read (the pay amounts are the owner's: service_pay) */
@@ -276,6 +276,9 @@ export class DataService {
   }
   staffBalances() {
     return this.run<StaffBalance[]>(this.db.from('v_staff_balances').select('*').order('name'));
+  }
+  staffSetLeftReason(id: string, reason: string) {
+    return this.run(this.db.rpc('staff_set_left_reason', { p_token: localStorage.getItem('dbh.staff.token'), p_id: id, p_reason: reason }));
   }
   staffEarnings(staffId: string, from: string, to: string) {
     return this.run<{ id: string; kind: string; amount: number; created_at: string; sales: { sold_at: string; total: number; client_id: string | null; guest_name: string | null; clients: { name: string } | null } }[]>(

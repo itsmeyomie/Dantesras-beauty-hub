@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<meta name="robots" content="noindex,nofollow" />
+<title>Dantesras · Developer</title>
+<style>
+  :root{--maroon:#6b1414;--gold:#b8860b;--bg:#f6f1ea;--ink:#241a14;--mut:#8a7f78;--line:#e7ddd0;--ok:#2f7a4a;--bad:#9b1c1c}
+  *{box-sizing:border-box}
+  body{margin:0;font:14px/1.5 -apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+  .wrap{max-width:900px;margin:0 auto;padding:20px}
+  h1{font-size:1.4rem;margin:10px 0 2px}
+  h1 strong{color:var(--maroon)}
+  .muted{color:var(--mut)}
+  .small{font-size:.82rem}
+  .card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
+  .kicker{font-size:.72rem;letter-spacing:.06em;text-transform:uppercase;color:var(--gold);font-weight:600;margin-bottom:6px}
+  input,textarea,select{font:inherit;padding:9px 10px;border:1px solid var(--line);border-radius:8px;width:100%;background:#fffdfb}
+  textarea{resize:vertical}
+  label.l{display:block;font-size:.8rem;color:var(--mut);margin:10px 0}
+  label.l input,label.l textarea{margin-top:4px}
+  button{font:inherit;cursor:pointer;border:0;border-radius:8px;padding:10px 16px;background:var(--maroon);color:#fff}
+  button.link{background:none;color:var(--maroon);padding:4px 0;text-decoration:underline}
+  button.danger{background:var(--bad)}
+  button:disabled{opacity:.5;cursor:default}
+  button.block{width:100%}
+  .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .spacer{flex:1}
+  .err{color:var(--bad);font-size:.85rem}
+  .badge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:.7rem;font-weight:600}
+  .badge.ok{background:#e4f3e9;color:var(--ok)}
+  .badge.bad{background:#fbe7e7;color:var(--bad)}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px}
+  .n{padding:10px 12px;border:1px solid var(--line);border-radius:10px}
+  .n small{color:var(--mut);font-size:.72rem;display:block}
+  .n b{font-size:1.15rem}
+  .n.bad b{color:var(--bad)}
+  .item{padding:9px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+  .item:last-child{border-bottom:0}
+  .empty{color:var(--mut);padding:10px 0}
+  #login{max-width:360px;margin:60px auto}
+  [hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div id="login">
+    <h1><strong>Developer</strong> sign-in</h1>
+    <p class="muted small">Not the app's staff sign-in. A plain page – open it only on your own device.</p>
+    <label class="l">Email<input id="loginEmail" type="email" /></label>
+    <label class="l">Password<input id="loginPassword" type="password" /></label>
+    <p id="loginErr" class="err" hidden></p>
+    <button id="loginBtn" class="block">Sign in</button>
+  </div>
+
+  <div id="panel" hidden>
+    <div class="row">
+      <div class="spacer"><h1><strong>Developer</strong> panel</h1><p class="muted small" id="whoami"></p></div>
+      <button class="link" id="signOutBtn">Sign out</button>
+    </div>
+
+    <section class="card">
+      <div class="kicker">Service</div>
+      <div class="row"><div class="spacer"><b id="svcState" style="font-size:1.1rem"></b></div><span id="svcBadge" class="badge"></span></div>
+      <label class="l">Message people see while paused<textarea id="pauseMsg" rows="2"></textarea></label>
+      <button id="pauseBtn" class="block"></button>
+      <p class="muted small" id="svcMeta" style="margin-top:8px"></p>
+    </section>
+
+    <section class="card">
+      <div class="kicker">Messages &amp; updates</div>
+      <label class="row" style="gap:8px"><input type="checkbox" id="maint" style="width:auto" /> <span>Maintenance screen</span></label>
+      <textarea id="maintMsg" rows="2" style="margin:8px 0"></textarea>
+      <label class="l">Banner at the top of the app (empty = none)<input id="banner" placeholder="e.g. Closed on Monday 1 Dec" /></label>
+      <label class="l">Minimum Android version (versionCode)<input id="minVersion" type="number" min="0" /></label>
+      <button id="saveMessagesBtn" class="block">Save</button>
+    </section>
+
+    <section class="card">
+      <div class="kicker">Support fee</div>
+      <p class="muted small">Your own note – never shown to the owner, never blocks anything.</p>
+      <div class="row">
+        <input id="supportMonth" type="month" style="max-width:150px" />
+        <input id="supportAmount" type="number" placeholder="Amount (KSh)" style="max-width:150px" />
+        <label class="row" style="gap:6px;width:auto"><input type="checkbox" id="supportPaid" style="width:auto" /> Paid</label>
+        <button id="supportSaveBtn">Save</button>
+      </div>
+      <div id="supportList" style="margin-top:10px"></div>
+    </section>
+
+    <div class="row" style="margin-top:18px"><h2 class="spacer" style="font-size:1rem;margin:0">Health</h2><button class="link" id="refreshBtn">Refresh</button></div>
+    <div class="grid" id="counts"></div>
+
+    <h2 style="font-size:1rem">App errors <button class="link" id="clearErrorsBtn">Clear</button></h2>
+    <div class="card" id="errors"></div>
+
+    <div id="pushFailuresWrap" hidden><h2 style="font-size:1rem">Push notifications that failed</h2><div class="card" id="pushFailures"></div></div>
+    <div id="mpesaFailuresWrap" hidden><h2 style="font-size:1rem">M-Pesa prompts that failed</h2><div class="card" id="mpesaFailures"></div></div>
+
+    <h2 style="font-size:1rem">Staff accounts</h2>
+    <div class="card" id="staffList"></div>
+
+    <h2 style="font-size:1rem">Look up a client</h2>
+    <p class="muted small">Nothing is listed until you search.</p>
+    <input id="clientSearch" placeholder="Search name, email or phone" />
+    <div class="card" id="clientList" style="margin-top:8px"></div>
+  </div>
+</div>
+
+<script>
+// Fill in your own project's values (same ones used by the app) – the anon/publishable key is
+// public by design, exactly like it is inside the compiled app; it opens nothing by itself.
+const SUPABASE_URL = 'https://frjflqepqhjkxfzknnoz.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_kbfjk0D-jDpZ0gWDf6opaw_Iwscb68J';
+const TOKEN_KEY = 'dbh.devtools.token';
+
+const $ = (id) => document.getElementById(id);
+let token = localStorage.getItem(TOKEN_KEY);
+
+async function rpc(fn, args = {}) {
+  const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${fn}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}` },
+    body: JSON.stringify(args),
+  });
+  const body = await res.json().catch(() => null);
+  if (!res.ok) throw new Error((body && (body.message || body.error)) || `${fn} failed`);
+  return body;
+}
+const dev = (fn, args = {}) => rpc(fn, { p_token: token, ...args });
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const fmtDate = (iso) => (iso ? new Date(iso).toLocaleString('en-KE', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'never');
+
+function showPanel(show) {
+  $('login').hidden = show;
+  $('panel').hidden = !show;
+}
+
+async function signIn() {
+  $('loginErr').hidden = true;
+  $('loginBtn').disabled = true;
+  try {
+    const r = await rpc('developer_login', { p_email: $('loginEmail').value.trim(), p_password: $('loginPassword').value });
+    if (!r.ok) throw new Error(r.error || 'Wrong email or password');
+    token = r.token;
+    localStorage.setItem(TOKEN_KEY, token);
+    $('whoami').textContent = `Signed in as ${r.email}. Only you can see this.`;
+    showPanel(true);
+    await loadAll();
+  } catch (e) {
+    $('loginErr').textContent = e.message;
+    $('loginErr').hidden = false;
+  } finally {
+    $('loginBtn').disabled = false;
+  }
+}
+async function signOut() {
+  const t = token;
+  token = null;
+  localStorage.removeItem(TOKEN_KEY);
+  showPanel(false);
+  if (t) rpc('developer_logout', { p_token: t }).catch(() => {});
+}
+
+const COUNTS = [
+  ['staff', 'Staff (active)'], ['staff_pending', 'Staff waiting'], ['clients', 'Clients'], ['bookings_today', 'Bookings today'],
+  ['bookings_7d', 'Bookings · 7 days'], ['sales_7d', 'Sales · 7 days'], ['staff_sessions', 'Staff signed in'], ['client_sessions', 'Clients signed in'],
+  ['phones', 'Phones (push)'], ['errors_24h', 'App errors · 24 h'], ['push_failed_7d', 'Push failed · 7 days'], ['push_waiting', 'Push stuck'],
+  ['mpesa_failed_7d', 'M-Pesa failed · 7 days'], ['db_size', 'Database size'],
+];
+const BAD = ['errors_24h', 'push_failed_7d', 'push_waiting', 'mpesa_failed_7d'];
+
+let overview = null;
+
+async function loadOverview() {
+  overview = await dev('dev_overview');
+  const c = overview.control;
+  $('pauseMsg').value = c.pause_message || '';
+  $('maint').checked = c.maintenance;
+  $('maintMsg').value = c.maintenance_message || '';
+  $('banner').value = c.banner || '';
+  $('minVersion').value = c.min_version_code || 0;
+  renderService();
+  renderCounts();
+  renderErrors();
+  renderFailures();
+  renderStaff();
+}
+function renderService() {
+  const c = overview.control;
+  $('svcState').textContent = c.paused ? 'Paused for everyone' : 'Running';
+  $('svcBadge').textContent = c.paused ? 'PAUSED' : 'ON';
+  $('svcBadge').className = 'badge ' + (c.paused ? 'bad' : 'ok');
+  $('pauseBtn').textContent = c.paused ? 'Resume service' : 'Pause service';
+  $('pauseBtn').className = 'block' + (c.paused ? '' : ' danger');
+  $('svcMeta').textContent = c.updated_by ? `Last change ${fmtDate(c.updated_at)} by ${c.updated_by}` : '';
+}
+function renderCounts() {
+  $('counts').innerHTML = COUNTS.map(([k, label]) => `<div class="n${BAD.includes(k) && Number(overview.counts[k]) > 0 ? ' bad' : ''}"><small>${esc(label)}</small><b>${esc(overview.counts[k])}</b></div>`).join('');
+}
+function renderErrors() {
+  $('errors').innerHTML = overview.errors.length
+    ? overview.errors.map((e) => `<div class="item"><b>${esc(e.message)}</b><div class="muted small">${fmtDate(e.at)} · ${esc(e.app ?? '?')} · ${esc(e.version ?? '')} · ${esc(e.url ?? '')}</div></div>`).join('')
+    : '<div class="empty">No errors reported.</div>';
+}
+function renderFailures() {
+  $('pushFailuresWrap').hidden = !overview.push_failures.length;
+  $('pushFailures').innerHTML = overview.push_failures.map((p) => `<div class="item"><b>${esc(p.title)}</b><div class="muted small">${fmtDate(p.at)} · ${esc(p.error)}</div></div>`).join('');
+  $('mpesaFailuresWrap').hidden = !overview.mpesa_failures.length;
+  $('mpesaFailures').innerHTML = overview.mpesa_failures.map((m) => `<div class="item"><b>${esc(m.purpose)} · KSh ${esc(m.amount)} · ${esc(m.status)}</b><div class="muted small">${fmtDate(m.at)} · ${esc(m.reason ?? '')}</div></div>`).join('');
+}
+function renderStaff() {
+  $('staffList').innerHTML = overview.staff.length ? overview.staff.map((s) => `
+    <div class="item" style="opacity:${s.active ? 1 : .5}">
+      <div><b>${esc(s.name)}</b>${s.developer ? ' <span class="badge ok">dev</span>' : ''}
+        <div class="muted small">${esc(s.email ?? 'no email')} · ${esc(s.roles.join(', '))} · ${esc(s.account_status)}</div>
+        <div class="muted small">Last sign-in ${fmtDate(s.last_login)} · ${s.sessions} signed-in device${s.sessions === 1 ? '' : 's'}</div>
+        ${s.left_at ? `<div class="muted small">Former staff – left ${fmtDate(s.left_at)}${s.left_reason ? ': ' + esc(s.left_reason) : ''}</div>` : ''}
+      </div>
+      <div class="row" style="margin-top:6px;gap:14px">
+        <button class="link" data-signout="${s.id}" ${s.sessions ? '' : 'disabled'}>Sign out everywhere</button>
+        <button class="link" data-toggle="${s.id}" data-active="${s.active}" style="${s.active ? 'color:#9b1c1c' : ''}">${s.active ? 'Switch off' : 'Switch on'}</button>
+      </div>
+    </div>`).join('') : '<div class="empty">No staff.</div>';
+  $('staffList').querySelectorAll('[data-signout]').forEach((b) => b.addEventListener('click', () => signOutStaff(b.dataset.signout)));
+  $('staffList').querySelectorAll('[data-toggle]').forEach((b) => b.addEventListener('click', () => toggleStaff(b.dataset.toggle, b.dataset.active === 'true')));
+}
+
+async function setPaused(on) {
+  if (on && !confirm('Pause the service? Every staff member and client is blocked until you press Resume.')) return;
+  await dev('dev_set_control', { p: { paused: on, pause_message: $('pauseMsg').value } });
+  await loadOverview();
+}
+async function saveMessages() {
+  await dev('dev_set_control', { p: { maintenance: $('maint').checked, maintenance_message: $('maintMsg').value, banner: $('banner').value, min_version_code: Number($('minVersion').value) || 0 } });
+  await loadOverview();
+}
+async function clearErrors() {
+  if (!confirm('Clear the list of reported errors?')) return;
+  await dev('dev_clear_errors');
+  await loadOverview();
+}
+async function signOutStaff(id) {
+  const s = overview.staff.find((x) => x.id === id);
+  if (!confirm(`Sign out ${s.name} on every phone?`)) return;
+  await dev('dev_staff_sign_out', { p_id: id });
+  await loadOverview();
+}
+async function toggleStaff(id, active) {
+  const s = overview.staff.find((x) => x.id === id);
+  if (active && !confirm(`Switch off ${s.name}? They are signed out and cannot sign in until switched on again.`)) return;
+  await dev('dev_staff_active', { p_id: id, p_active: !active });
+  await loadOverview();
+}
+
+async function loadSupport() {
+  const rows = await dev('dev_support_get');
+  $('supportList').innerHTML = rows.length ? rows.map((m) => `
+    <div class="item"><b>${new Date(m.month).toLocaleDateString('en-KE', { month: 'long', year: 'numeric' })}</b>
+      <span class="badge ${m.paid ? 'ok' : 'bad'}" style="margin-left:8px">${m.paid ? 'Paid' : 'Not paid'}</span>
+      ${m.amount_kes ? `<span class="muted small"> · KSh ${m.amount_kes}</span>` : ''}
+    </div>`).join('') : '<div class="empty">No months recorded yet.</div>';
+}
+async function saveSupport() {
+  const month = ($('supportMonth').value || new Date().toISOString().slice(0, 7)) + '-01';
+  await dev('dev_support_set', { p: { month, paid: $('supportPaid').checked, amount_kes: $('supportAmount').value ? Number($('supportAmount').value) : null } });
+  await loadSupport();
+}
+
+let searchTimer;
+function onClientSearch() {
+  clearTimeout(searchTimer);
+  const q = $('clientSearch').value.trim();
+  if (q.length < 2) { $('clientList').innerHTML = ''; return; }
+  searchTimer = setTimeout(async () => {
+    const rows = await dev('dev_client_lookup', { p_q: q });
+    $('clientList').innerHTML = rows.length ? rows.map((c) => `
+      <div class="item row" style="align-items:center;gap:8px">
+        <div class="spacer"><b>${esc(c.name)}</b><div class="muted small">${esc(c.email ?? c.phone ?? '')} · last seen ${fmtDate(c.last_seen)}</div></div>
+        <button class="link" data-client-signout="${c.id}" ${c.sessions ? '' : 'disabled'}>Sign out</button>
+      </div>`).join('') : '<div class="empty">No clients found.</div>';
+    $('clientList').querySelectorAll('[data-client-signout]').forEach((b) => b.addEventListener('click', async () => { await dev('dev_client_sign_out', { p_id: b.dataset.clientSignout }); onClientSearch(); }));
+  }, 300);
+}
+
+async function loadAll() {
+  await Promise.all([loadOverview(), loadSupport()]);
+}
+
+$('loginBtn').addEventListener('click', signIn);
+$('loginPassword').addEventListener('keydown', (e) => { if (e.key === 'Enter') signIn(); });
+$('signOutBtn').addEventListener('click', signOut);
+$('pauseBtn').addEventListener('click', () => setPaused(!overview.control.paused));
+$('saveMessagesBtn').addEventListener('click', saveMessages);
+$('clearErrorsBtn').addEventListener('click', clearErrors);
+$('refreshBtn').addEventListener('click', loadOverview);
+$('supportSaveBtn').addEventListener('click', saveSupport);
+$('clientSearch').addEventListener('input', onClientSearch);
+$('supportMonth').value = new Date().toISOString().slice(0, 7);
+
+if (token) {
+  showPanel(true);
+  loadAll().catch((e) => { signOut(); alert(e.message); });
+}
+</script>
+</body>
+</html>

@@ -1,7 +1,7 @@
 import { APIRequestContext, expect, test } from '@playwright/test';
-import { STAFF, answerAlert, loginAs, toast, view } from './helpers';
+import { DEV_LOGIN, STAFF, answerAlert, loginAs, loginAsDev, toast, view } from './helpers';
 
-// Developer panel (/dev): only developers; pause / resume the service, messages, health, users.
+// Developer panel (/dev): the developer's own sign-in, not a staff account; pause / resume the service, messages, health, users.
 
 const API = 'http://localhost:54329/rest/v1';
 const rpc = (request: APIRequestContext, fn: string, data: Record<string, unknown> = {}, headers: Record<string, string> = {}) =>
@@ -9,50 +9,65 @@ const rpc = (request: APIRequestContext, fn: string, data: Record<string, unknow
 async function token(request: APIRequestContext, email: string) {
   return (await (await rpc(request, 'staff_login', { p_email: email, p_password: 'test1234' })).json()).token as string;
 }
+async function devToken(request: APIRequestContext) {
+  return (await (await rpc(request, 'developer_login', { p_email: DEV_LOGIN.email, p_password: DEV_LOGIN.password })).json()).token as string;
+}
 /** Always leave the service running and the messages empty for the other tests. */
 async function reset(request: APIRequestContext) {
-  const t = await token(request, STAFF.dev);
+  const t = await devToken(request);
   await rpc(request, 'dev_set_control', { p_token: t, p: { paused: false, maintenance: false, banner: '', min_version_code: 0 } });
 }
 test.afterEach(async ({ request }) => reset(request));
 
-test('the owner cannot open the developer panel or call its functions', async ({ page, request }) => {
+test('staff sign-in does not reach the developer panel', async ({ page, request }) => {
   await loginAs(page, request, 'owner');
   await page.goto('/more');
   await expect(view(page).locator('[data-module="Developer"]')).toHaveCount(0);
-  await page.goto('/dev');
-  await expect(page).not.toHaveURL(/\/dev$/);
   const t = await token(request, STAFF.owner);
-  expect(JSON.stringify(await (await rpc(request, 'dev_overview', { p_token: t })).json())).toContain('Developers only');
-  expect(JSON.stringify(await (await rpc(request, 'dev_set_control', { p_token: t, p: { paused: true } })).json())).toContain('Developers only');
+  // a staff token is not a developer session – dev_* calls with it are refused
+  expect(JSON.stringify(await (await rpc(request, 'dev_overview', { p_token: t })).json())).toContain('DEV_SESSION');
+  expect(JSON.stringify(await (await rpc(request, 'dev_set_control', { p_token: t, p: { paused: true } })).json())).toContain('DEV_SESSION');
   // the private tables cannot be read directly
   expect(await (await request.get(`${API}/app_control?select=*`, { headers: { 'x-staff-token': t } })).json()).not.toEqual(
     expect.arrayContaining([expect.objectContaining({ id: 1 })]));
 });
 
-test('developer sees health, staff and clients', async ({ page, request }) => {
-  await loginAs(page, request, 'dev');
-  await page.goto('/more');
-  await expect(view(page).locator('[data-module="Developer"]')).toBeVisible();
+test('the /dev page asks for the developer\'s own sign-in', async ({ page }) => {
+  await page.goto('/dev');
+  const v = view(page);
+  await expect(v.getByTestId('dev-login-email')).toBeVisible();
+  await v.getByTestId('dev-login-email').fill('wrong@dantesras.test');
+  await v.getByTestId('dev-login-password').fill('wrong');
+  await v.getByTestId('dev-login-submit').click();
+  await expect(v.getByTestId('dev-login-error')).toContainText('Wrong email or password');
+  await v.getByTestId('dev-login-email').fill(DEV_LOGIN.email);
+  await v.getByTestId('dev-login-password').fill(DEV_LOGIN.password);
+  await v.getByTestId('dev-login-submit').click();
+  await expect(v.getByTestId('dev-service-state')).toBeVisible();
+});
+
+test('developer sees health, staff and clients (looked up, not listed)', async ({ page, request }) => {
+  await loginAsDev(page, request);
   await page.goto('/dev');
   const v = view(page);
   await expect(v.getByTestId('dev-service-state')).toHaveText('ON');
   await expect(v.getByTestId('dev-counts')).toContainText('Clients');
   await expect(v.getByTestId('dev-staff-row').filter({ hasText: 'Wanjiku' })).toBeVisible();
-  await expect(v.getByTestId('dev-client-row').first()).toBeVisible();
+  await expect(v.getByTestId('dev-clients')).toHaveCount(0);
+  await v.getByTestId('dev-client-search').fill('Grace');
+  await expect(v.getByTestId('dev-client-row').first()).toBeVisible({ timeout: 10000 });
 });
 
 test('pause: everyone is blocked (also old apps), nobody is signed out; resume brings everyone back', async ({ page, browser, request }) => {
   const stylist = await token(request, STAFF.stylist);
-  await loginAs(page, request, 'dev');
+  await loginAsDev(page, request);
   await page.goto('/dev');
   const v = view(page);
   await v.getByTestId('dev-pause-msg').fill('Paused by the developer. Call 0700 000 000.');
   await v.getByTestId('dev-pause').click();
   await answerAlert(page, 'Pause');
   await toast(page, 'Service paused');
-  await expect(v.getByTestId('dev-service-state')).toHaveText('PAUSED');
-  await expect(page.getByTestId('dev-paused-strip')).toBeVisible();          // the developer keeps working
+  await expect(v.getByTestId('dev-service-state')).toHaveText('PAUSED');   // the developer keeps working
 
   // an old app with a saved sign-in: every call refused with the message, tables come back empty
   expect(JSON.stringify(await (await rpc(request, 'staff_me', { p_token: stylist })).json())).toContain('SERVICE_PAUSED: Paused by the developer');
@@ -72,7 +87,6 @@ test('pause: everyone is blocked (also old apps), nobody is signed out; resume b
   await expect(client.getByTestId('service-blocker')).toBeVisible();
 
   // resume: the same saved sign-in works again (nobody had to sign in again)
-  await page.getByTestId('dev-paused-strip').click();
   await view(page).getByTestId('dev-resume').click();
   await toast(page, 'Service running again');
   expect((await (await rpc(request, 'staff_me', { p_token: stylist })).json()).name).toBe('Wanjiku Kamau');
@@ -83,7 +97,7 @@ test('pause: everyone is blocked (also old apps), nobody is signed out; resume b
 });
 
 test('maintenance screen and banner reach the apps; the developer is not blocked', async ({ page, browser, request }) => {
-  await loginAs(page, request, 'dev');
+  await loginAsDev(page, request);
   await page.goto('/dev');
   const v = view(page);
   await v.getByTestId('dev-banner').fill('Closed on Monday 1 Dec');
@@ -109,7 +123,7 @@ test('maintenance screen and banner reach the apps; the developer is not blocked
 test('errors from phones show in the panel and can be cleared', async ({ page, request }) => {
   const msg = `TypeError: test crash ${Date.now()}`;
   await rpc(request, 'report_error', { p: { app: 'client', version: 'android 1.9 (10)', url: '/portal/book', message: msg } });
-  await loginAs(page, request, 'dev');
+  await loginAsDev(page, request);
   await page.goto('/dev');
   const v = view(page);
   await expect(v.getByTestId('dev-errors')).toContainText(msg);
@@ -120,7 +134,7 @@ test('errors from phones show in the panel and can be cleared', async ({ page, r
 
 test('developer signs a stylist out everywhere and switches an account off and on', async ({ page, request }) => {
   const stylist = await token(request, STAFF.stylist);
-  await loginAs(page, request, 'dev');
+  await loginAsDev(page, request);
   await page.goto('/dev');
   const v = view(page);
   const row = v.getByTestId('dev-staff-row').filter({ hasText: 'Wanjiku' });
@@ -136,4 +150,26 @@ test('developer signs a stylist out everywhere and switches an account off and o
   await v.getByTestId('dev-staff-row').filter({ hasText: 'Wanjiku' }).getByTestId('dev-staff-toggle').click();
   await toast(page, 'Wanjiku Kamau switched on');
   expect((await (await rpc(request, 'staff_login', { p_email: STAFF.stylist, p_password: 'test1234' })).json()).token).toBeTruthy();
+});
+
+test('a switched-off account becomes "former staff" on the Team screen; switching back on clears it', async ({ page, request }) => {
+  await loginAsDev(page, request);
+  await page.goto('/dev');
+  const v = view(page);
+  await v.getByTestId('dev-staff-row').filter({ hasText: 'Wanjiku' }).getByTestId('dev-staff-toggle').click();
+  await answerAlert(page, 'Switch off');
+  await toast(page, 'Wanjiku Kamau switched off');
+
+  await loginAs(page, request, 'owner');
+  await page.goto('/staff-list');
+  const sv = view(page);
+  await expect(sv.getByTestId('team-row').filter({ hasText: 'Wanjiku' })).toHaveCount(0);
+  await sv.getByTestId('former-toggle').click();
+  await expect(sv.getByTestId('former-row').filter({ hasText: 'Wanjiku' })).toBeVisible();
+
+  // switch back on, from the developer panel, so the other dev-panel tests find Wanjiku active again
+  await loginAsDev(page, request);
+  await page.goto('/dev');
+  await v.getByTestId('dev-staff-row').filter({ hasText: 'Wanjiku' }).getByTestId('dev-staff-toggle').click();
+  await toast(page, 'Wanjiku Kamau switched on');
 });

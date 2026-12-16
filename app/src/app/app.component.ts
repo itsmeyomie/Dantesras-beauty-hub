@@ -93,7 +93,7 @@ const AREA_OF: Record<string, string> = {
             <h1 class="p-display" style="font-size:1.8rem;margin:18px 0 8px"><strong>{{ b.title }}</strong></h1>
             <p class="bk-msg" data-testid="service-blocker-msg">{{ b.message }}</p>
             @if (b.kind === 'update') { <a class="p-btn" [href]="apkUrl" data-testid="service-update">Download the new app</a> }
-            <a class="bk-dev" routerLink="/staff/sign-in" [queryParams]="{ returnUrl: '/dev' }">Developer sign-in</a>
+            <a class="bk-dev" routerLink="/dev">Developer sign-in</a>
           </div>
         </div>
       }
@@ -103,9 +103,6 @@ const AREA_OF: Record<string, string> = {
       }
       @if (bannerText(); as t) {
         <div class="app-banner" data-testid="app-banner"><span>{{ t }}</span><button (click)="ctl.bannerHidden.set(true)" aria-label="Hide">×</button></div>
-      }
-      @if (auth.isDev() && ctl.status()?.paused) {
-        <a class="dev-strip" routerLink="/dev" data-testid="dev-paused-strip">Service is PAUSED for everyone · open Developer panel</a>
       }
       @if (kind() === 'staff' && auth.me() && !wide()) {
         <div class="p-tabs staff-tabs portal" data-testid="staff-tabs">
@@ -173,10 +170,10 @@ export class AppComponent implements OnInit {
   readonly live = inject(LiveUpdateService);
   readonly liveHidden = signal(false);
   readonly apkUrl = 'https://itsmeyomie.github.io/Dantesras-beauty-hub/download/Dantesras.apk';
-  /** Full-screen notice from the developer: paused, maintenance or "update the app". The developer is never blocked. */
+  /** Full-screen notice from the developer: paused, maintenance or "update the app". /dev itself is never blocked. */
   readonly blocker = computed(() => {
     const s = this.ctl.status();
-    if (!s || this.auth.isDev()) return null;
+    if (!s) return null;
     const u = this.url();
     // only someone not signed in (e.g. the developer signing in) may use the sign-in page while paused
     const exempt = u.startsWith('/dev') || (u.startsWith('/staff/sign-in') && !this.auth.token());

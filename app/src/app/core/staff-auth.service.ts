@@ -76,7 +76,6 @@ export class StaffAuthService {
   can(area: string): boolean {
     const me = this.me();
     if (!me) return false;
-    if (area === 'dev') return this.isDev();
     if (me.roles.includes('owner') || ALWAYS.includes(area)) return true;
     if (OWNER_ONLY.includes(area)) return false;
     if (me.areas) return me.areas.includes(area);
@@ -109,7 +108,6 @@ export class StaffAuthService {
     this.token.set(null);
     if (had) void this.data.loadReference().catch(() => undefined); // staff-only services leave the menu again
     this.me.set(null);
-    this.isDev.set(false);
     write(null);
   }
 
@@ -147,7 +145,6 @@ export class StaffAuthService {
       void this.call('session_label', { p_kind: 'staff', p_token: r.token, p_device: deviceLabel() }).catch(() => undefined);
       void this.data.loadReference().catch(() => undefined); // the app opened signed out: load the team now
       void this.data.refreshStaffOff();
-      void this.checkDev();
     }
     return r.status;
   }
@@ -191,7 +188,6 @@ export class StaffAuthService {
     try {
       this.me.set(await this.authed<StaffMe>('staff_me'));
       void this.notify.register('staff', this.token()!);
-      void this.checkDev();
       void this.data.refreshStaffOff();
       return true;
     } catch (e) {
@@ -213,19 +209,6 @@ export class StaffAuthService {
 
   /** The last sign-in check was refused because the developer paused the service (still signed in). */
   pausedOut = false;
-
-  // ---------- developer (/dev) ----------
-  /** The signed-in person is a developer (checked by the database, never by the app). */
-  readonly isDev = signal(false);
-  async checkDev(): Promise<boolean> {
-    const t = this.token();
-    const yes = !!t && (await this.call<boolean>('dev_check', { p_token: t }).catch(() => false));
-    this.isDev.set(yes);
-    return yes;
-  }
-  dev<T>(fn: string, args: Record<string, unknown> = {}) {
-    return this.authed<T>(fn, args);
-  }
 
   // ---------- owner ----------
   requests() {

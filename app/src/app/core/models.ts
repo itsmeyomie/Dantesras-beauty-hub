@@ -19,6 +19,7 @@ export interface Staff {
   id: string; name: string; phone: string | null; roles: string[];
   basic_salary: number; payout_schedule: 'daily' | 'weekly' | 'biweekly' | 'monthly'; active: boolean;
   photo?: string | null; specialty?: string | null;
+  left_at?: string | null; left_reason?: string | null;
 }
 /** Days a staff member is off (inclusive dates, YYYY-MM-DD). */
 export interface StaffOff { id: string; staff_id: string; from_date: string; to_date: string; note: string | null; }
@@ -129,6 +130,7 @@ export interface StaffBalance {
   staff_id: string; name: string; active: boolean; payout_schedule: string; basic_salary: number;
   commission_total: number; transport_total: number; paid_out: number; unpaid: number;
   adjustments_total?: number; earned_total?: number;
+  left_at?: string | null; left_reason?: string | null;
 }
 export interface PaymentInput { method: PayMethod; amount: number | null; mpesa_ref?: string; mpesa_time?: string; }
 

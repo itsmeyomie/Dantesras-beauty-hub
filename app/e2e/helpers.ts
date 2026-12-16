@@ -106,6 +106,15 @@ export async function loginAs(page: Page, request: APIRequestContext, role: Staf
   }, body.token);
 }
 
+/** The developer's own sign-in (not a staff account) – see local-db/dev-accounts.sql. */
+export const DEV_LOGIN = { email: 'dev@dantesras.test', password: 'test1234' };
+export async function loginAsDev(page: Page, request: APIRequestContext) {
+  const res = await request.post('http://localhost:54329/rest/v1/rpc/developer_login', { data: { p_email: DEV_LOGIN.email, p_password: DEV_LOGIN.password } });
+  const body = await res.json();
+  if (!body.ok) throw new Error(`developer login failed: ${JSON.stringify(body)}`);
+  await page.addInitScript((t) => localStorage.setItem('dbh.dev.token', t), body.token as string);
+}
+
 // ---------- direct database access for test set-up, signed in as the owner ----------
 // (the database refuses anonymous writes since the role lock-down)
 let ownerToken: string | null = null;
