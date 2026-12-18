@@ -1,0 +1,1 @@
+import{m as $}from"./main-PGW3YZPQ.js";var o=$(`LiveUpdate`,{web:()=>import(`./chunk-Bkv1EDGq.js`).then(t=>new t.LiveUpdateWeb)});export{o as LiveUpdate};

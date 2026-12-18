@@ -1,8 +1,8 @@
 {
-  "id": "202612161127",
-  "url": "bundle-202612161127.zip",
-  "checksum": "0ce9805525c6f9b8b2433ff7dd5c6ae6f604fe87d14a855c463e70f411ab5f00",
+  "id": "202612180747",
+  "url": "bundle-202612180747.zip",
+  "checksum": "59beaf026492aa4999813198f8f9a69c2d035aa41d0eeb0031d89ec517f7b25d",
   "minVersionCode": 20,
-  "note": "Search box for products, matching Services; developer sign-in and former-staff handling",
-  "published": "2026-12-16T11:28:56.681Z"
+  "note": "Fix: In chair now agrees with Team Now (forgotten walk-ins no longer counted as occupied)",
+  "published": "2026-12-18T07:48:13.188Z"
 }
