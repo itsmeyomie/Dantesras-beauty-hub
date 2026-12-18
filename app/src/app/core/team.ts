@@ -31,15 +31,24 @@ export const isMain = (s: Staff, roles: StaffRoleDef[]) => has(s, roles, 'serves
 /** Finishes the main stylist's work. */
 export const isFinisher = (s: Staff, roles: StaffRoleDef[]) => has(s, roles, 'finishes');
 
-/** Start and end (ms) of a booking; a client in the chair keeps the stylist busy until checkout. */
-export function span(b: Booking, now = Date.now()): [number, number] | null {
+/** Start and end (ms) of a booking; a client in the chair keeps the stylist busy until checkout.
+ *  Returns null for a long-forgotten "in progress" booking (past its expected end plus a grace
+ *  period, never checked out) – it no longer occupies anyone, it's just stuck data. */
+export function span(b: Booking, now = Date.now(), graceMin = 20): [number, number] | null {
   const from = b.status === 'in_progress' ? (b.started_at ?? b.scheduled_at) : b.status === 'waiting' ? null : b.scheduled_at;
   if (!from) return null;
   const s = new Date(from).getTime();
   let e = s + (b.duration_min ?? 60) * 60000;
-  if (b.status === 'in_progress') e = Math.max(e, now + 5 * 60000);
+  if (b.status === 'in_progress') {
+    if (now > e + graceMin * 60000) return null;
+    e = Math.max(e, now + 5 * 60000);
+  }
   return [s, e];
 }
+/** Still genuinely "in the chair" right now (not a forgotten checkout). */
+export const inChairNow = (b: Booking, now = Date.now()) => b.status === 'in_progress' && !!span(b, now);
+/** "In progress" long past its expected end – someone forgot to check this client out. */
+export const chairForgotten = (b: Booking, now = Date.now()) => b.status === 'in_progress' && !span(b, now);
 
 function mine(bookings: Booking[], id: string) {
   return bookings.filter((b) => HOLDS.includes(b.status) && (b.booking_staff ?? []).some((x) => x.staff_id === id));
@@ -72,7 +81,7 @@ export function teamNow(staff: Staff[], bookings: Booking[], now = Date.now(), r
     const away = awayAt(aways, s.id, now, now + 1);
     if (away) return { staff: s, state: 'away' as TeamState, with: null, next: null, day: sortByTime(mine(bookings, s.id)), label: awayLabel(away, now), finisher: isFinisher(s, roles) && !isMain(s, roles) };
     const list = sortByTime(mine(bookings, s.id));
-    const chair = list.find((b) => b.status === 'in_progress') ?? null;
+    const chair = list.find((b) => inChairNow(b, now)) ?? null;
     const busy = chair ?? list.find((b) => { const t = span(b, now); return !!t && t[0] <= now && t[1] > now; }) ?? null;
     const next = list.find((b) => b !== busy && (span(b, now)?.[0] ?? 0) > now) ?? null;
     const state: TeamState = chair ? 'chair' : busy ? 'busy' : 'free';

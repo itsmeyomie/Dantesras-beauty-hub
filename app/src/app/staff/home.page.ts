@@ -8,7 +8,7 @@ import { StaffAuthService } from '../core/staff-auth.service';
 import { KshPipe, Ui, addDays, dayRange, ksh, startOfDay, ymd } from '../core/ui';
 import { StaffHeaderComponent } from './staff-header.component';
 import { TeamBoardComponent } from './team-board.component';
-import { crewNames } from '../core/team';
+import { chairForgotten, clientName, crewNames, inChairNow } from '../core/team';
 import { AssignSheetComponent } from './assign-sheet.component';
 
 interface Need { text: string; url: string; query?: Record<string, string>; action: string; strong?: boolean; }
@@ -51,7 +51,9 @@ interface Need { text: string; url: string; query?: Record<string, string>; acti
             <div class="p-stat"><small>Clients</small><b>{{ r.clients_served }}</b></div>
             <div class="p-stat"><small>Average</small><b>{{ r.avg_ticket | ksh }}</b></div>
             <div class="p-stat"><small>Waiting</small><b>{{ waiting() }}</b></div>
-            <div class="p-stat"><small>In chair</small><b>{{ inChair() }}</b></div>
+            <div class="p-stat"><small>In chair</small><b>{{ inChair() }}</b>
+              @if (chairOverdue().length) { <span class="p-small" style="color:#9b1c1c;font-weight:600">{{ chairOverdue().length }} overdue</span> }
+            </div>
           </div>
         } @else {
           <div class="p-skeleton" style="height:170px;border-radius:26px;margin-top:14px"></div>
@@ -113,7 +115,11 @@ export class StaffHomePage implements ViewWillEnter {
     return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
   });
   readonly waiting = computed(() => this.active().filter((b) => b.channel === 'walkin' && b.status === 'waiting').length);
-  readonly inChair = computed(() => this.active().filter((b) => b.status === 'in_progress').length);
+  readonly chair = computed(() => this.active().filter((b) => b.status === 'in_progress'));
+  /** genuinely occupying a chair right now – matches what Team Now shows as occupied */
+  readonly inChair = computed(() => this.chair().filter((b) => inChairNow(b)).length);
+  /** in the chair well past when the service should have ended – forgotten, not an actual client */
+  readonly chairOverdue = computed(() => this.chair().filter((b) => chairForgotten(b)));
   readonly upcoming = computed(() => this.active().filter((b) => b.channel !== 'walkin' && ['pending', 'booked'].includes(b.status) && b.scheduled_at
     && new Date(b.scheduled_at).getTime() > Date.now() - 30 * 60000));
   readonly methods = computed(() => {
@@ -134,6 +140,9 @@ export class StaffHomePage implements ViewWillEnter {
     const late = Number(this.data.setting('late_minutes', 20));
     const lateOnes = this.active().filter((b) => b.scheduled_at && ['pending', 'booked'].includes(b.status) && Date.now() > new Date(b.scheduled_at).getTime() + late * 60000);
     if (lateOnes.length) out.push({ text: `${lateOnes.length} client${lateOnes.length === 1 ? '' : 's'} over ${late} min late`, url: '/bookings', action: 'Reschedule' });
+    for (const b of this.chairOverdue()) {
+      out.push({ text: `${clientName(b)} is still "in chair" since ${new Date(b.started_at!).toLocaleTimeString('en-KE', { hour: '2-digit', minute: '2-digit' })} – forgot to check out?`, url: '/checkout', query: { booking: b.id }, action: 'Checkout', strong: true });
+    }
     for (const p of this.data.products()) {
       if (p.status === 'active' && Number(p.stock_qty) <= Number(p.low_stock)) out.push({ text: `Low stock: ${p.name} (${p.stock_qty})`, url: '/products', action: 'Stock' });
       if (p.status === 'pending') out.push({ text: `Product to approve: ${p.name}`, url: '/products', action: 'Review' });
