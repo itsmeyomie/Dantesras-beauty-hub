@@ -54,6 +54,22 @@ const rep = (s) => s
   }
 })(path.join(work, 'src'));
 
+// links that would lead a demo user to the Dantesras site: the receipt QR codes and the "update the app" download
+{
+  const swap = (f, from, to) => {
+    if (!fs.existsSync(path.join(work, f))) return; // older code without this file
+    const s = r(f);
+    if (!s.includes(from)) throw new Error(`${f} changed: update the demo links in demo-build.mjs`);
+    w(f, s.replace(from, to));
+  };
+  swap('src/app/core/receipt-brand.ts', "export const SITE = 'https://itsmeyomie.github.io/Dantesras-beauty-hub/';\nexport const SCHOOL_SITE = SITE + 'portal/school';",
+    "export const SITE = 'https://upstack.co.ke/salon-hub';\nexport const SCHOOL_SITE = SITE;");
+  // no Firebase in the demo (see below): turning push on would crash the app on a phone that is signed in
+  swap('src/app/core/notify.service.ts', "    if (!Capacitor.isNativePlatform()) return;\n    try {\n      const { PushNotifications }",
+    "    if (!Capacitor.isNativePlatform() || Capacitor.isNativePlatform()) return; // demo: no push\n    try {\n      const { PushNotifications }");
+  swap('src/app/app.component.ts', "'https://itsmeyomie.github.io/Dantesras-beauty-hub/download/Dantesras.apk'", "'https://upstack.co.ke/salonhub/SalonHub-Demo.apk'");
+}
+
 // demo only: one-tap logins on the staff sign-in page, so nobody has to type or guess a password
 {
   const f = 'src/app/staff/staff-sign-in.page.ts';
@@ -122,6 +138,16 @@ for (const d of fs.readdirSync(path.join(work, res)).filter((x) => x.startsWith(
   await pg.setContent(`<html><body style="margin:0;background:#061525;width:${W}px;height:${H}px;display:grid;place-items:center"><div style="text-align:center;color:#fff;font:700 54px system-ui"><div style="margin:0 auto 22px;width:190px;height:190px;border-radius:44px;background:linear-gradient(135deg,#1b75bc,#39b54a);display:grid;place-items:center;font:800 120px Georgia,serif">S</div>Salon <span style="color:#4cd964">Hub</span></div></body></html>`);
   await pg.screenshot({ path: path.join(work, res, d, 'splash.png') });
 }
+// the school crest (school card, school pages, every receipt) and the web icons: Glow Studio, never the Dantesras crown
+const crest = (S) => `<html><body style="margin:0;width:${S}px;height:${S}px;background:#141414;display:grid;place-items:center">
+<div style="text-align:center"><div style="margin:0 auto;width:${S * 0.46}px;height:${S * 0.46}px;border-radius:50%;border:${S * 0.012}px solid #d9ad3c;display:grid;place-items:center;
+color:#f0d27a;font:700 ${S * 0.3}px Georgia,serif;background:radial-gradient(circle at 35% 30%,#3a2a12,#141414 70%)">G</div>
+<div style="margin-top:${S * 0.06}px;color:#f0d27a;font:700 ${S * 0.085}px Georgia,serif;letter-spacing:${S * 0.01}px">GLOW STUDIO</div>
+<div style="margin-top:${S * 0.02}px;color:#c9a0dc;font:500 ${S * 0.045}px system-ui;letter-spacing:${S * 0.012}px">HAIR &amp; BEAUTY ACADEMY</div></div></body></html>`;
+await pg.setViewportSize({ width: 512, height: 512 });
+await pg.setContent(crest(512));
+await pg.screenshot({ path: path.join(work, 'src/assets/school-logo.png') });
+for (const [s, f] of [[32, 'favicon.png'], [192, 'icon-192.png'], [512, 'icon-512.png']]) await png(s, false, false, `src/assets/icon/${f}`);
 await b.close();
 
 // 6. build

@@ -306,7 +306,7 @@ where m.amount > 0 and s.start_date + m.after <= now();
 --   reception@glow.demo  / test1234   Joy Atieno      (receptionist)
 --   stylist@glow.demo    / test1234   Wanjiku Kamau   (stylist)
 --   finisher@glow.demo   / test1234   Faith Wambui    (finisher)
---   dev@glow.demo        / test1234   Dev Tester      (owner + developer, /dev panel)
+--   dev@glow.demo        / test1234   The developer's own sign-in (/dev panel) – not a staff account
 update staff set email = 'owner@glow.demo', password_hash = crypt('test1234', gen_salt('bf')), account_status = 'approved', active = true
  where id = (select id from staff where 'owner' = any(roles) order by created_at limit 1) and email is null;
 update staff set email = 'manager@glow.demo', password_hash = crypt('test1234', gen_salt('bf')), account_status = 'approved',
@@ -322,9 +322,7 @@ update staff set email = 'finisher@glow.demo', password_hash = crypt('test1234',
        roles = '{finisher}', specialty = 'Finishing · ends & edges'
  where name = 'Faith Wambui' and email is null;
 
--- developer (the /dev panel):  dev@glow.demo / test1234   "Dev Tester" (owner + developer)
-insert into staff(name, email, password_hash, roles, account_status, active)
-select 'Dev Tester', 'dev@glow.demo', crypt('test1234', gen_salt('bf')), '{owner}', 'approved', true
- where not exists (select 1 from staff where email = 'dev@glow.demo');
-insert into developers(email) values ('dev@glow.demo') on conflict do nothing;
+-- developer's own sign-in (/dev panel) – its own table, never a staff row
+insert into developers(email, password_hash) values ('dev@glow.demo', crypt('test1234', gen_salt('bf')))
+ on conflict (email) do update set password_hash = excluded.password_hash;
 

@@ -3785,3 +3785,657 @@ end $$;
 
 grant execute on function can_change_sale_date(), sale_date_get(uuid), sale_date_set(uuid, date, text), backdate_list(), backdate_set(uuid, boolean) to anon, authenticated;
 
+
+-- ##### 038_school_terms.sql
+-- School terms and conditions: the one-month booking fee, no-shows, late arrivals and drop-outs.
+-- Everybody who books or is enrolled must agree. We record WHEN and WHICH version, as proof.
+-- Additive: new columns, and portal_school_book / school_booking_json re-created with the same shape plus the new fields.
+
+alter table school_bookings add column if not exists terms_version text;
+alter table school_bookings add column if not exists terms_accepted_at timestamptz;
+alter table students add column if not exists terms_version text;
+alter table students add column if not exists terms_accepted_at timestamptz;
+alter table students add column if not exists terms_accepted_by text;   -- who ticked it at the desk
+
+create or replace function school_booking_json(b school_bookings, p_owner boolean default false) returns jsonb
+language sql stable security definer set search_path = public as $$
+  select jsonb_build_object(
+    'id', b.id, 'booking_no', school_booking_label(b.booking_no), 'status', b.status, 'name', b.name,
+    'phone', case when p_owner then b.phone end, 'email', case when p_owner then b.email end,
+    'guardian_name', b.guardian_name, 'guardian_phone', case when p_owner then b.guardian_phone end,
+    'preferred_start', b.preferred_start, 'notes', b.notes, 'response_note', b.response_note,
+    'fee_total', b.fee_total, 'credit_used', b.credit_used, 'paid', school_booking_paid(b.id), 'due', school_booking_due(b.id),
+    'created_at', b.created_at, 'held_at', b.held_at, 'answered_at', b.answered_at,
+    'terms_version', b.terms_version, 'terms_accepted_at', b.terms_accepted_at,
+    'items', coalesce((select jsonb_agg(jsonb_build_object('id', i.id, 'course_id', i.course_id, 'course', c.name,
+        'booking_fee', i.booking_fee, 'course_total', i.course_total, 'student_id', i.student_id,
+        'discount', st.discount, 'total_fee', st.total_fee,
+        'teacher', (select name from staff where id = st.teacher_id)) order by i.sort)
+      from school_booking_items i join courses c on c.id = i.course_id left join students st on st.id = i.student_id
+      where i.booking_id = b.id), '[]'::jsonb))
+$$;
+
+-- p = { course_ids, name, phone, ..., agree: true, terms_version: '2026-12-v1' }
+create or replace function portal_school_book(p_token text, p jsonb) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare
+  v uuid := portal_client(p_token); v_start date := nullif(p->>'preferred_start', '')::date;
+  v_ids uuid[]; v_n int; v_total numeric := 0; v_credit numeric; v_b school_bookings; v_course courses; v_i int := 0; v_dup text;
+begin
+  select array_agg(distinct x::uuid) into v_ids from jsonb_array_elements_text(coalesce(p->'course_ids', '[]'::jsonb)) x;
+  v_n := coalesce(array_length(v_ids, 1), 0);
+  if v_n = 0 then raise exception 'Choose at least one course'; end if;
+  if (select count(*) from courses where id = any(v_ids) and active) <> v_n then raise exception 'A course you chose is no longer open'; end if;
+  if coalesce(trim(p->>'name'), '') = '' then raise exception 'Enter the student''s full name'; end if;
+  if mpesa_phone(p->>'phone') is null then raise exception 'Enter a valid phone number for the student'; end if;
+  if nullif(p->>'guardian_phone', '') is not null and mpesa_phone(p->>'guardian_phone') is null then
+    raise exception 'Enter a valid phone number for the guardian / next of kin';
+  end if;
+  if v_start is not null and v_start < (now() at time zone 'Africa/Nairobi')::date then raise exception 'Choose a start date from today on'; end if;
+  if coalesce((p->>'agree')::boolean, false) is not true or coalesce(trim(p->>'terms_version'), '') = '' then
+    raise exception 'Please read and accept the school terms and conditions';
+  end if;
+  select string_agg(distinct c.name, ', ') into v_dup
+    from school_bookings b join school_booking_items i on i.booking_id = b.id join courses c on c.id = i.course_id
+   where b.client_id = v and b.status in ('awaiting_fee','held') and i.course_id = any(v_ids)
+     and lower(b.name) = lower(trim(p->>'name'));
+  if v_dup is not null then raise exception 'You already booked %. Open it under My bookings.', v_dup; end if;
+
+  select coalesce(sum(course_booking_fee(id)), 0) into v_total from courses where id = any(v_ids);
+  v_credit := least(school_credit(v), v_total);
+  insert into school_bookings(client_id, name, phone, email, guardian_name, guardian_phone, preferred_start, notes, fee_total, credit_used,
+                              terms_version, terms_accepted_at)
+  values (v, trim(p->>'name'), '0' || substr(mpesa_phone(p->>'phone'), 4), lower(nullif(trim(p->>'email'), '')),
+          nullif(trim(p->>'guardian_name'), ''),
+          case when nullif(p->>'guardian_phone', '') is not null then '0' || substr(mpesa_phone(p->>'guardian_phone'), 4) end,
+          v_start, nullif(trim(p->>'notes'), ''), v_total, v_credit,
+          left(trim(p->>'terms_version'), 40), now())
+  returning * into v_b;
+  for v_course in select * from courses where id = any(v_ids) order by name loop
+    insert into school_booking_items(booking_id, course_id, booking_fee, course_total, sort)
+    values (v_b.id, v_course.id, course_booking_fee(v_course.id), course_total(v_course.id), v_i);
+    v_i := v_i + 1;
+  end loop;
+  if school_booking_due(v_b.id) <= 0 then perform school_booking_held(v_b.id); end if;
+  select * into v_b from school_bookings where id = v_b.id;
+  return school_booking_json(v_b);
+end $$;
+
+-- the students list picks up the new columns (st.* is fixed when a view is made)
+drop view if exists v_student_balances;
+create view v_student_balances with (security_invoker = true) as
+select st.*, co.name as course_name,
+       st.booking_credit + coalesce((select sum(amount) from payments p where p.student_id = st.id and p.kind = 'school_fee'),0) as paid,
+       st.total_fee - st.booking_credit - coalesce((select sum(amount) from payments p where p.student_id = st.id and p.kind = 'school_fee'),0) as balance,
+       (select name from staff t where t.id = st.teacher_id) as teacher_name,
+       school_finish_date(st.start_date, st.course_id) as finish_date,
+       school_phase(st) as phase,
+       school_att_summary(st.id) as attendance
+from students st join courses co on co.id = st.course_id;
+grant select on v_student_balances to anon, authenticated;
+
+
+-- ##### 039_school_monday_friday.sql
+-- The school runs Monday to Friday (no Saturday, no Sunday). Until now Saturday counted as a school day,
+-- so a student who did not come on a Saturday was marked absent. Past days that already have a mark are kept as they are.
+create or replace function school_day_ok(d date) returns boolean language sql immutable as $$ select extract(isodow from d) <= 5 $$;
+
+
+-- ##### 040_school_offers.sql
+-- School offers (discounts for a time window). First one: January 2027 intake –
+-- Nails 10% and Hairdressing 12.5% off the WHOLE course fee, when the booking is made AND the booking fee
+-- is paid before 21 Dec 2026 00:00 Nairobi (= by the end of 20 December).
+-- The offer is worked out and stored when the booking is made; the owner's accept screen pre-fills the discount.
+
+create table if not exists school_offers (
+  id          serial primary key,
+  name        text not null,
+  course_name text not null,                       -- matches courses.name (any case)
+  pct         numeric(5,2) not null check (pct > 0 and pct <= 100),
+  book_until  timestamptz not null,                -- book AND pay the booking fee before this moment
+  start_from  date not null,                       -- the student must start between these dates
+  start_to    date not null,
+  active      boolean not null default true
+);
+alter table school_offers enable row level security;
+drop policy if exists owner_read on school_offers;
+create policy owner_read on school_offers for select to anon, authenticated using ((select is_owner()));
+
+insert into school_offers (name, course_name, pct, book_until, start_from, start_to)
+select 'January intake', v.course_name, v.pct, timestamptz '2026-12-21 00:00:00+03', date '2027-01-01', date '2027-01-31'
+  from (values ('Hairdressing', 12.5), ('Nail technology', 10)) as v(course_name, pct)
+ where not exists (select 1 from school_offers o where o.name = 'January intake' and o.course_name = v.course_name);
+
+alter table school_booking_items add column if not exists offer_name text;
+alter table school_booking_items add column if not exists offer_pct  numeric(5,2);
+
+-- the best open offer for a course, a start date and a moment in time
+create or replace function school_offer_for(p_course uuid, p_start date, p_at timestamptz default now()) returns school_offers
+language sql stable security definer set search_path = public as $$
+  select o.* from school_offers o join courses c on lower(c.name) = lower(o.course_name)
+   where c.id = p_course and o.active and p_start is not null and p_at < o.book_until and p_start between o.start_from and o.start_to
+   order by o.pct desc limit 1
+$$;
+revoke execute on function school_offer_for(uuid, date, timestamptz) from public, anon, authenticated;
+
+-- open offers, for the banner and the booking sheet (visible to everybody)
+create or replace function portal_offers() returns jsonb
+language sql stable security definer set search_path = public as $$
+  select coalesce(jsonb_agg(jsonb_build_object(
+      'id', o.id, 'name', o.name, 'course_id', c.id, 'course', c.name, 'pct', o.pct,
+      'book_until', o.book_until, 'start_from', o.start_from, 'start_to', o.start_to) order by o.pct desc), '[]'::jsonb)
+    from school_offers o join courses c on lower(c.name) = lower(o.course_name)
+   where o.active and now() < o.book_until and c.active
+$$;
+grant execute on function portal_offers() to anon, authenticated;
+
+-- the booking fee must be PAID before the cut-off, not only the booking made: a late payment loses the offer
+create or replace function school_offer_paid_check() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if new.status = 'held' and old.status is distinct from 'held' then
+    update school_booking_items i set offer_name = null, offer_pct = null
+     where i.booking_id = new.id and i.offer_pct is not null
+       and exists (select 1 from school_offers o where o.name = i.offer_name and now() >= o.book_until);
+  end if;
+  return new;
+end $$;
+drop trigger if exists school_offer_paid_check on school_bookings;
+create trigger school_offer_paid_check after update of status on school_bookings
+  for each row execute function school_offer_paid_check();
+
+create or replace function school_booking_json(b school_bookings, p_owner boolean default false) returns jsonb
+language sql stable security definer set search_path = public as $$
+  select jsonb_build_object(
+    'id', b.id, 'booking_no', school_booking_label(b.booking_no), 'status', b.status, 'name', b.name,
+    'phone', case when p_owner then b.phone end, 'email', case when p_owner then b.email end,
+    'guardian_name', b.guardian_name, 'guardian_phone', case when p_owner then b.guardian_phone end,
+    'preferred_start', b.preferred_start, 'notes', b.notes, 'response_note', b.response_note,
+    'fee_total', b.fee_total, 'credit_used', b.credit_used, 'paid', school_booking_paid(b.id), 'due', school_booking_due(b.id),
+    'created_at', b.created_at, 'held_at', b.held_at, 'answered_at', b.answered_at,
+    'terms_version', b.terms_version, 'terms_accepted_at', b.terms_accepted_at,
+    'items', coalesce((select jsonb_agg(jsonb_build_object('id', i.id, 'course_id', i.course_id, 'course', c.name,
+        'booking_fee', i.booking_fee, 'course_total', i.course_total, 'student_id', i.student_id,
+        'offer_name', i.offer_name, 'offer_pct', i.offer_pct,
+        'discount', st.discount, 'total_fee', st.total_fee,
+        'teacher', (select name from staff where id = st.teacher_id)) order by i.sort)
+      from school_booking_items i join courses c on c.id = i.course_id left join students st on st.id = i.student_id
+      where i.booking_id = b.id), '[]'::jsonb))
+$$;
+
+create or replace function portal_school_book(p_token text, p jsonb) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare
+  v uuid := portal_client(p_token); v_start date := nullif(p->>'preferred_start', '')::date;
+  v_ids uuid[]; v_n int; v_total numeric := 0; v_credit numeric; v_b school_bookings; v_course courses; v_i int := 0; v_dup text;
+  v_off school_offers;
+begin
+  select array_agg(distinct x::uuid) into v_ids from jsonb_array_elements_text(coalesce(p->'course_ids', '[]'::jsonb)) x;
+  v_n := coalesce(array_length(v_ids, 1), 0);
+  if v_n = 0 then raise exception 'Choose at least one course'; end if;
+  if (select count(*) from courses where id = any(v_ids) and active) <> v_n then raise exception 'A course you chose is no longer open'; end if;
+  if coalesce(trim(p->>'name'), '') = '' then raise exception 'Enter the student''s full name'; end if;
+  if mpesa_phone(p->>'phone') is null then raise exception 'Enter a valid phone number for the student'; end if;
+  if nullif(p->>'guardian_phone', '') is not null and mpesa_phone(p->>'guardian_phone') is null then
+    raise exception 'Enter a valid phone number for the guardian / next of kin';
+  end if;
+  if v_start is not null and v_start < (now() at time zone 'Africa/Nairobi')::date then raise exception 'Choose a start date from today on'; end if;
+  if coalesce((p->>'agree')::boolean, false) is not true or coalesce(trim(p->>'terms_version'), '') = '' then
+    raise exception 'Please read and accept the school terms and conditions';
+  end if;
+  select string_agg(distinct c.name, ', ') into v_dup
+    from school_bookings b join school_booking_items i on i.booking_id = b.id join courses c on c.id = i.course_id
+   where b.client_id = v and b.status in ('awaiting_fee','held') and i.course_id = any(v_ids)
+     and lower(b.name) = lower(trim(p->>'name'));
+  if v_dup is not null then raise exception 'You already booked %. Open it under My bookings.', v_dup; end if;
+
+  select coalesce(sum(course_booking_fee(id)), 0) into v_total from courses where id = any(v_ids);
+  v_credit := least(school_credit(v), v_total);
+  insert into school_bookings(client_id, name, phone, email, guardian_name, guardian_phone, preferred_start, notes, fee_total, credit_used,
+                              terms_version, terms_accepted_at)
+  values (v, trim(p->>'name'), '0' || substr(mpesa_phone(p->>'phone'), 4), lower(nullif(trim(p->>'email'), '')),
+          nullif(trim(p->>'guardian_name'), ''),
+          case when nullif(p->>'guardian_phone', '') is not null then '0' || substr(mpesa_phone(p->>'guardian_phone'), 4) end,
+          v_start, nullif(trim(p->>'notes'), ''), v_total, v_credit,
+          left(trim(p->>'terms_version'), 40), now())
+  returning * into v_b;
+  for v_course in select * from courses where id = any(v_ids) order by name loop
+    v_off := school_offer_for(v_course.id, v_start, now());
+    insert into school_booking_items(booking_id, course_id, booking_fee, course_total, sort, offer_name, offer_pct)
+    values (v_b.id, v_course.id, course_booking_fee(v_course.id), course_total(v_course.id), v_i, v_off.name, v_off.pct);
+    v_i := v_i + 1;
+  end loop;
+  if school_booking_due(v_b.id) <= 0 then perform school_booking_held(v_b.id); end if;
+  select * into v_b from school_bookings where id = v_b.id;
+  return school_booking_json(v_b);
+end $$;
+
+
+-- ##### 041_school_receipts.sql
+-- =====================================================================
+-- 041 – Receipts for school fees
+--
+--   * every school-fee payment gets a receipt number (SCH-0042); old payments are numbered by date
+--   * a receipt shows the student, every course on the booking (fee, offer, paid so far, balance)
+--     and the total balance – worked out as it stood at that payment, so an old receipt never changes
+--   * staff (school area) open any receipt; a client opens only her own
+--
+-- Only adds things: no payment already saved is changed.
+-- =====================================================================
+
+create sequence if not exists school_receipt_seq;
+alter table payments add column if not exists school_receipt_no bigint;
+update payments p set school_receipt_no = x.n
+  from (select id, row_number() over (order by paid_at, id) as n from payments where kind = 'school_fee') x
+ where p.id = x.id and p.school_receipt_no is null;
+select setval('school_receipt_seq', greatest(coalesce((select max(school_receipt_no) from payments), 0), 1),
+              (select max(school_receipt_no) from payments) is not null);
+create unique index if not exists payments_school_receipt_no_idx on payments (school_receipt_no);
+
+create or replace function payments_school_receipt_no() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if new.kind = 'school_fee' and new.school_receipt_no is null then new.school_receipt_no := nextval('school_receipt_seq'); end if;
+  return new;
+end $$;
+drop trigger if exists payments_school_receipt_no on payments;
+create trigger payments_school_receipt_no before insert on payments
+  for each row execute function payments_school_receipt_no();
+
+create or replace function school_receipt_label(n bigint) returns text language sql immutable as $$
+  select 'SCH-' || lpad(n::text, 4, '0')
+$$;
+
+-- the receipt itself (internal: the functions below decide who may call it)
+create or replace function school_receipt_json(p_payment uuid) returns jsonb
+language plpgsql stable security definer set search_path = public, extensions as $$
+declare
+  p payments; st students; b school_bookings; v_name text; v_phone text; v_courses jsonb; v_money numeric;
+begin
+  select * into p from payments where id = p_payment and kind = 'school_fee';
+  if p.id is null then raise exception 'Receipt not found'; end if;
+
+  if p.student_id is not null then
+    select * into st from students where id = p.student_id;
+    v_name := st.name; v_phone := st.phone;
+    select coalesce(jsonb_agg(jsonb_build_object(
+             'course', q.course, 'course_fee', q.fee + q.disc, 'offer_name', q.offer_name, 'offer_pct', q.offer_pct,
+             'discount', q.disc, 'fee', q.fee, 'paid', q.paid, 'balance', greatest(q.fee - q.paid, 0),
+             'this_payment', case when q.sid = p.student_id then p.amount else 0 end) order by q.ord), '[]'::jsonb)
+      into v_courses
+      from (select s2.id as sid, s2.created_at as ord, co.name as course, s2.total_fee as fee, s2.discount as disc,
+                   bi.offer_name, bi.offer_pct,
+                   s2.booking_credit + coalesce((select sum(x.amount) from payments x
+                      where x.student_id = s2.id and x.kind = 'school_fee' and (x.paid_at, x.id) <= (p.paid_at, p.id)), 0) as paid
+              from students s2 join courses co on co.id = s2.course_id
+              left join school_booking_items bi on bi.student_id = s2.id
+             where s2.id = p.student_id
+                or (st.school_booking_id is not null and s2.school_booking_id = st.school_booking_id)) q;
+  else
+    select * into b from school_bookings where id = p.school_booking_id;
+    if b.id is null then raise exception 'Receipt not found'; end if;
+    v_name := b.name; v_phone := b.phone;
+    v_money := b.credit_used + coalesce((select sum(x.amount) from payments x
+                 where x.school_booking_id = b.id and x.kind = 'school_fee' and (x.paid_at, x.id) <= (p.paid_at, p.id)), 0);
+    select coalesce(jsonb_agg(jsonb_build_object(
+             'course', q.course, 'course_fee', q.course_total, 'offer_name', q.offer_name, 'offer_pct', q.offer_pct,
+             'discount', q.course_total - q.fee, 'fee', q.fee,
+             'paid', q.paid, 'balance', greatest(q.fee - q.paid, 0), 'this_payment', null) order by q.sort), '[]'::jsonb)
+      into v_courses
+      from (select z.*, least(greatest(v_money - z.prev, 0), z.booking_fee, z.fee) as paid
+              from (select bi.sort, bi.course_total, bi.booking_fee, bi.offer_name, bi.offer_pct, co.name as course,
+                           coalesce(st2.total_fee, bi.course_total - round(bi.course_total * coalesce(bi.offer_pct, 0) / 100.0)) as fee,
+                           coalesce(sum(bi.booking_fee) over (order by bi.sort rows between unbounded preceding and 1 preceding), 0) as prev
+                      from school_booking_items bi join courses co on co.id = bi.course_id
+                      left join students st2 on st2.id = bi.student_id
+                     where bi.booking_id = b.id) z) q;
+  end if;
+
+  return jsonb_build_object(
+    'id', p.id, 'receipt_no', school_receipt_label(p.school_receipt_no), 'paid_at', p.paid_at,
+    'kind', case when p.student_id is not null then 'student' else 'booking' end,
+    'booking_no', case when b.id is not null then school_booking_label(b.booking_no) end,
+    'name', v_name, 'phone', v_phone,
+    'method', p.method, 'mpesa_ref', p.mpesa_ref, 'amount', p.amount,
+    'courses', v_courses,
+    'total_fee', (select coalesce(sum((c->>'fee')::numeric), 0) from jsonb_array_elements(v_courses) c),
+    'total_paid', (select coalesce(sum((c->>'paid')::numeric), 0) from jsonb_array_elements(v_courses) c),
+    'total_balance', (select coalesce(sum((c->>'balance')::numeric), 0) from jsonb_array_elements(v_courses) c));
+end $$;
+revoke execute on function school_receipt_json(uuid) from public, anon, authenticated;
+
+-- staff: one receipt (the client's number only for the owner)
+create or replace function school_receipt(p_payment uuid) returns jsonb
+language plpgsql stable security definer set search_path = public, extensions as $$
+declare j jsonb;
+begin
+  perform require_staff(array['school']);
+  j := school_receipt_json(p_payment);
+  if not is_owner() then j := j - 'phone'; end if;
+  return j;
+end $$;
+
+-- staff: the receipts of a student (own payments + the booking fee) or of a booking
+create or replace function school_receipt_list(p_student uuid default null, p_booking uuid default null) returns jsonb
+language plpgsql stable security definer set search_path = public, extensions as $$
+declare v_booking uuid := p_booking;
+begin
+  perform require_staff(array['school']);
+  if p_student is not null and v_booking is null then select school_booking_id into v_booking from students where id = p_student; end if;
+  return coalesce((select jsonb_agg(jsonb_build_object('id', p.id, 'receipt_no', school_receipt_label(p.school_receipt_no),
+            'paid_at', p.paid_at, 'amount', p.amount, 'method', p.method, 'mpesa_ref', p.mpesa_ref,
+            'label', case when p.student_id is null then 'Booking fee' else 'Course fee' end) order by p.paid_at desc, p.id)
+    from payments p
+   where p.kind = 'school_fee' and ((p_student is not null and p.student_id = p_student) or (v_booking is not null and p.school_booking_id = v_booking))), '[]'::jsonb);
+end $$;
+
+-- the client app: only the client's own receipts
+create or replace function school_payment_is_mine(p_client uuid, p_payment uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select p_client is not null and exists (
+    select 1 from payments p
+     where p.id = p_payment and p.kind = 'school_fee'
+       and (p.client_id = p_client
+            or p.student_id in (select id from students where client_id = p_client)
+            or p.school_booking_id in (select id from school_bookings where client_id = p_client)))
+$$;
+revoke execute on function school_payment_is_mine(uuid, uuid) from public, anon, authenticated;
+
+create or replace function portal_school_receipts(p_token text) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare v uuid := portal_client(p_token);
+begin
+  return coalesce((select jsonb_agg(jsonb_build_object('id', p.id, 'receipt_no', school_receipt_label(p.school_receipt_no),
+            'paid_at', p.paid_at, 'amount', p.amount, 'method', p.method, 'mpesa_ref', p.mpesa_ref,
+            'label', case when p.student_id is null then 'Booking fee' else 'Course fee' end) order by p.paid_at desc, p.id)
+    from payments p where school_payment_is_mine(v, p.id)), '[]'::jsonb);
+end $$;
+
+create or replace function portal_school_receipt(p_token text, p_payment uuid) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare v uuid := portal_client(p_token);
+begin
+  if not school_payment_is_mine(v, p_payment) then raise exception 'Receipt not found'; end if;
+  return school_receipt_json(p_payment) - 'phone';
+end $$;
+
+grant execute on function school_receipt(uuid), school_receipt_list(uuid, uuid),
+  portal_school_receipts(text), portal_school_receipt(text, uuid) to anon, authenticated;
+
+
+-- ##### 042_developer_login.sql
+-- =====================================================================
+-- 042 – The developer's own login (not a staff account), former staff, and a support-fee note
+--
+--   * developers sign in with their own email + password, kept only in the private "developers"
+--     table. The owner cannot see, deactivate or touch this account – it is not in "staff" at all.
+--   * when the owner switches a staff member off, the "when" (and an optional reason) is kept;
+--     the Team screen can now list them separately as "Former staff" instead of showing everyone
+--     who ever left, so 10 people leaving does not clutter the active list. Nothing about their
+--     past sales, commission or attendance changes.
+--   * a small note only the developer can read or change: is this month's support fee marked paid.
+--     It is just a note – it never blocks the owner out of anything.
+--
+-- Only adds things: no staff row, sale or payment already saved is changed.
+-- =====================================================================
+
+-- ---------- developers: their own credentials and sessions ----------
+alter table developers add column if not exists name text;
+alter table developers add column if not exists password_hash text;
+alter table developers add column if not exists fails int not null default 0;
+alter table developers add column if not exists lock_until timestamptz;
+
+create table if not exists developer_sessions (
+  token_hash text primary key,
+  email      text not null references developers(email) on delete cascade,
+  created_at timestamptz not null default now(),
+  expires_at timestamptz not null
+);
+alter table developer_sessions enable row level security;  -- no policy: only reachable through the functions below
+revoke all on developer_sessions, developers from anon, authenticated;
+
+-- Returns {ok:false, error} rather than raising on a wrong password: a raised exception would
+-- undo the "fails" count in the same breath it is written (one statement = one transaction),
+-- so the lockout could never add up. Only "too many tries" still raises – nothing new needs
+-- saving there, the lock itself was already saved by an earlier, successful call.
+create or replace function developer_login(p_email text, p_password text) returns jsonb
+language plpgsql security definer set search_path = public, extensions as $$
+declare d developers; v_email text := lower(trim(coalesce(p_email, ''))); v_token text;
+begin
+  select * into d from developers where email = v_email;
+  if d.email is not null and d.lock_until is not null and d.lock_until > now() then
+    raise exception 'Too many wrong tries. Wait a minute.';
+  end if;
+  if d.email is null or d.password_hash is null or d.password_hash <> crypt(coalesce(p_password, ''), d.password_hash) then
+    if d.email is not null then
+      update developers set
+             lock_until = case when fails + 1 >= 5 then now() + interval '60 seconds' else lock_until end,
+             fails = case when fails + 1 >= 5 then 0 else fails + 1 end
+       where email = v_email;
+    end if;
+    return jsonb_build_object('ok', false, 'error', 'Wrong email or password');
+  end if;
+  update developers set fails = 0, lock_until = null where email = v_email;
+  v_token := replace(gen_random_uuid()::text, '-', '') || replace(gen_random_uuid()::text, '-', '');
+  insert into developer_sessions(token_hash, email, expires_at) values (portal_hash(v_token), v_email, now() + interval '30 days');
+  return jsonb_build_object('ok', true, 'token', v_token, 'email', d.email, 'name', d.name);
+end $$;
+grant execute on function developer_login(text, text) to anon, authenticated;
+
+-- token → the signed-in developer (never raises; null means "not signed in")
+create or replace function developer_session(p_token text) returns developers
+language plpgsql stable security definer set search_path = public, extensions as $$
+declare d developers;
+begin
+  select dv.* into d from developer_sessions ds join developers dv on dv.email = ds.email
+   where ds.token_hash = portal_hash(coalesce(p_token, '')) and ds.expires_at > now();
+  return d;
+end $$;
+revoke execute on function developer_session(text) from public, anon, authenticated;
+
+create or replace function developer_logout(p_token text) returns void
+language sql security definer set search_path = public as $$
+  delete from developer_sessions where token_hash = portal_hash(coalesce(p_token, ''))
+$$;
+grant execute on function developer_logout(text) to anon, authenticated;
+
+create or replace function developer_set_password(p_token text, p_new text) returns void
+language plpgsql security definer set search_path = public, extensions as $$
+declare d developers := developer_session(p_token);
+begin
+  if d.email is null then raise exception 'DEV_SESSION: Please sign in again'; end if;
+  if length(coalesce(p_new, '')) < 8 then raise exception 'Use a password of at least 8 characters'; end if;
+  update developers set password_hash = crypt(p_new, gen_salt('bf')) where email = d.email;
+  delete from developer_sessions where email = d.email and token_hash <> portal_hash(p_token);
+end $$;
+grant execute on function developer_set_password(text, text) to anon, authenticated;
+
+-- every existing dev_… function below goes through this instead of a staff session
+-- (its return type changes from "staff" to "developers", so the old one must be dropped first)
+drop function if exists dev_caller(text);
+create or replace function dev_caller(p_token text) returns developers
+language plpgsql security definer set search_path = public, extensions as $$
+declare d developers := developer_session(p_token);
+begin
+  if d.email is null then raise exception 'DEV_SESSION: Please sign in again'; end if;
+  return d;
+end $$;
+revoke execute on function dev_caller(text) from public, anon, authenticated;
+
+-- unchanged except the staff list also carries when/why someone left
+create or replace function dev_overview(p_token text) returns jsonb
+language plpgsql security definer set search_path = public, extensions as $$
+declare c app_control;
+begin
+  perform dev_caller(p_token);
+  select * into c from app_control where id = 1;
+  return jsonb_build_object(
+    'control', to_jsonb(c),
+    'counts', jsonb_build_object(
+      'staff', (select count(*) from staff where account_status = 'approved' and active),
+      'staff_pending', (select count(*) from staff where account_status = 'pending'),
+      'clients', (select count(*) from clients),
+      'bookings_today', (select count(*) from bookings where salon_day(coalesce(scheduled_at, created_at)) = salon_day(now())),
+      'bookings_7d', (select count(*) from bookings where created_at > now() - interval '7 days'),
+      'sales_7d', (select count(*) from sales where sold_at > now() - interval '7 days'),
+      'staff_sessions', (select count(*) from staff_sessions where expires_at > now()),
+      'client_sessions', (select count(*) from portal_sessions where expires_at > now()),
+      'phones', (select count(*) from push_devices),
+      'errors_24h', (select count(*) from app_errors where at > now() - interval '24 hours'),
+      'push_failed_7d', (select count(*) from notifications where push_error is not null and created_at > now() - interval '7 days'),
+      'push_waiting', (select count(*) from notifications where pushed_at is null and created_at < now() - interval '10 minutes'),
+      'mpesa_failed_7d', (select count(*) from mpesa_stk_requests where status in ('failed', 'timeout') and created_at > now() - interval '7 days'),
+      'db_size', pg_size_pretty(pg_database_size(current_database()))),
+    'errors', coalesce((select jsonb_agg(to_jsonb(e) order by e.at desc) from (select * from app_errors order by at desc limit 50) e), '[]'::jsonb),
+    'push_failures', coalesce((select jsonb_agg(jsonb_build_object('at', n.created_at, 'title', n.title, 'error', n.push_error) order by n.created_at desc)
+        from (select * from notifications where push_error is not null order by created_at desc limit 20) n), '[]'::jsonb),
+    'mpesa_failures', coalesce((select jsonb_agg(jsonb_build_object('at', m.created_at, 'purpose', m.purpose, 'amount', m.amount, 'status', m.status, 'reason', m.result_desc) order by m.created_at desc)
+        from (select * from mpesa_stk_requests where status in ('failed', 'timeout') order by created_at desc limit 20) m), '[]'::jsonb),
+    'staff', coalesce((select jsonb_agg(jsonb_build_object('id', s.id, 'name', s.name, 'email', s.email, 'roles', s.roles,
+        'account_status', s.account_status, 'active', s.active, 'last_login', s.last_login, 'developer', is_developer_email(s.email),
+        'left_at', s.left_at, 'left_reason', s.left_reason,
+        'sessions', (select count(*) from staff_sessions ss where ss.staff_id = s.id and ss.expires_at > now())) order by s.last_login desc nulls last, s.name)
+        from staff s), '[]'::jsonb)
+  );
+end $$;
+
+-- unchanged except the type of what dev_caller() now returns
+create or replace function dev_set_control(p_token text, p jsonb) returns jsonb
+language plpgsql security definer set search_path = public, extensions as $$
+declare d developers := dev_caller(p_token);
+begin
+  update app_control set
+    paused              = coalesce((p->>'paused')::boolean, paused),
+    pause_message       = coalesce(nullif(trim(p->>'pause_message'), ''), pause_message),
+    maintenance         = coalesce((p->>'maintenance')::boolean, maintenance),
+    maintenance_message = coalesce(nullif(trim(p->>'maintenance_message'), ''), maintenance_message),
+    banner              = case when p ? 'banner' then nullif(trim(p->>'banner'), '') else banner end,
+    min_version_code    = coalesce((p->>'min_version_code')::int, min_version_code),
+    updated_at = now(), updated_by = d.email
+  where id = 1;
+  return app_status();
+end $$;
+
+-- is the signed-in token a developer? (never raises; used only to decide what the app shows)
+create or replace function dev_check(p_token text) returns boolean
+language plpgsql security definer set search_path = public, extensions as $$
+begin
+  return (developer_session(p_token)).email is not null;
+end $$;
+grant execute on function dev_check(text) to anon, authenticated;
+
+-- a developer account no longer needs a staff row to switch off the pause during a pause
+create or replace function service_gate(p_email text) returns void
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if service_paused() and not is_developer_email(p_email) then
+    raise exception 'SERVICE_PAUSED: %', (select pause_message from app_control where id = 1);
+  end if;
+end $$;
+
+-- dev_staff_active no longer needs to protect "yourself" (a developer is not a staff row any more)
+create or replace function dev_staff_active(p_token text, p_id uuid, p_active boolean) returns void
+language plpgsql security definer set search_path = public, extensions as $$
+begin
+  perform dev_caller(p_token);
+  update staff set active = p_active where id = p_id;
+  if not p_active then delete from staff_sessions where staff_id = p_id; end if;
+end $$;
+
+-- a client is looked up by name / phone / email only when asked – never listed by default
+create or replace function dev_client_lookup(p_token text, p_q text) returns jsonb
+language plpgsql security definer set search_path = public, extensions as $$
+declare v_q text := trim(coalesce(p_q, ''));
+begin
+  perform dev_caller(p_token);
+  if v_q = '' then return '[]'::jsonb; end if;
+  return coalesce((select jsonb_agg(x order by x.last_seen desc nulls last) from (
+    select c.id, c.name, c.email, c.phone, c.created_at,
+           (select max(ps.last_seen) from portal_sessions ps where ps.client_id = c.id) as last_seen,
+           (select count(*) from portal_sessions ps where ps.client_id = c.id and ps.expires_at > now()) as sessions
+      from clients c
+     where c.name ilike '%' || v_q || '%' or c.email ilike '%' || v_q || '%' or c.phone ilike '%' || v_q || '%'
+     order by c.created_at desc limit 20) x), '[]'::jsonb);
+end $$;
+revoke execute on function dev_clients(text, text) from public, anon, authenticated;
+
+-- ---------- former staff ----------
+alter table staff add column if not exists left_at timestamptz;
+alter table staff add column if not exists left_reason text;
+grant select (left_at, left_reason) on staff to anon, authenticated;
+
+create or replace function staff_track_leaving() returns trigger
+language plpgsql as $$
+begin
+  if new.active and not old.active then new.left_at := null; new.left_reason := null;
+  elsif not new.active and old.active and new.left_at is null then new.left_at := now();
+  end if;
+  return new;
+end $$;
+drop trigger if exists staff_track_leaving on staff;
+create trigger staff_track_leaving before update of active on staff
+  for each row execute function staff_track_leaving();
+
+-- owner only: set / clear why someone left (the "active" toggle already sets when)
+-- unchanged except the two new columns, so the Team screen can show former staff
+create or replace view v_staff_balances with (security_invoker = true) as
+select sf.id as staff_id, sf.name, sf.active, sf.payout_schedule, sf.basic_salary,
+       coalesce((select sum(amount) from staff_earnings e where e.staff_id = sf.id and e.kind = 'commission'),0) as commission_total,
+       coalesce((select sum(amount) from staff_earnings e where e.staff_id = sf.id and e.kind = 'transport'),0) as transport_total,
+       coalesce((select sum(amount) from staff_payouts p where p.staff_id = sf.id and p.kind in ('payout','advance')),0) as paid_out,
+       coalesce((select sum(amount) from staff_earnings e where e.staff_id = sf.id),0)
+         + coalesce((select sum(a.amount) from staff_pay_adjustments a left join sales s on s.id = a.sale_id
+                      where a.staff_id = sf.id and (a.sale_id is null or s.status = 'completed')),0)
+         - coalesce((select sum(amount) from staff_payouts p where p.staff_id = sf.id and p.kind in ('payout','advance')),0) as unpaid,
+       coalesce((select sum(a.amount) from staff_pay_adjustments a left join sales s on s.id = a.sale_id
+                  where a.staff_id = sf.id and (a.sale_id is null or s.status = 'completed')),0) as adjustments_total,
+       coalesce((select sum(amount) from staff_earnings e where e.staff_id = sf.id),0)
+         + coalesce((select sum(a.amount) from staff_pay_adjustments a left join sales s on s.id = a.sale_id
+                      where a.staff_id = sf.id and (a.sale_id is null or s.status = 'completed')),0) as earned_total,
+       sf.left_at, sf.left_reason
+from staff sf;
+
+create or replace function staff_set_left_reason(p_token text, p_id uuid, p_reason text) returns void
+language plpgsql security definer set search_path = public, extensions as $$
+declare me staff := staff_session(p_token);
+begin
+  if not ('owner' = any(me.roles) or staff_areas(me.roles) && array['team']) then raise exception 'Your role cannot do this'; end if;
+  update staff set left_reason = nullif(trim(p_reason), '') where id = p_id;
+end $$;
+grant execute on function staff_set_left_reason(text, uuid, text) to anon, authenticated;
+
+-- ---------- a note only the developer can see: this month's support fee ----------
+create table if not exists developer_support_log (
+  id         int generated always as identity primary key,
+  month      date not null unique,   -- always the 1st of the month
+  paid       boolean not null default false,
+  amount_kes numeric(12,2),
+  note       text,
+  updated_at timestamptz not null default now()
+);
+alter table developer_support_log enable row level security;
+revoke all on developer_support_log from anon, authenticated;
+
+create or replace function dev_support_get(p_token text) returns jsonb
+language plpgsql security definer set search_path = public, extensions as $$
+begin
+  perform dev_caller(p_token);
+  return coalesce((select jsonb_agg(to_jsonb(x) order by x.month desc) from (select * from developer_support_log order by month desc limit 24) x), '[]'::jsonb);
+end $$;
+grant execute on function dev_support_get(text) to anon, authenticated;
+
+-- p = { month: '2026-12-01', paid: true, amount_kes?: 1000, note?: '' }
+create or replace function dev_support_set(p_token text, p jsonb) returns jsonb
+language plpgsql security definer set search_path = public, extensions as $$
+declare v_month date := date_trunc('month', (p->>'month')::date)::date;
+begin
+  perform dev_caller(p_token);
+  if v_month is null then raise exception 'Give a month'; end if;
+  insert into developer_support_log(month, paid, amount_kes, note, updated_at)
+  values (v_month, coalesce((p->>'paid')::boolean, false), nullif(p->>'amount_kes', '')::numeric, nullif(trim(p->>'note'), ''), now())
+  on conflict (month) do update set paid = excluded.paid, amount_kes = coalesce(excluded.amount_kes, developer_support_log.amount_kes),
+    note = excluded.note, updated_at = now();
+  return (select to_jsonb(x) from developer_support_log x where month = v_month);
+end $$;
+grant execute on function dev_support_set(text, jsonb) to anon, authenticated;
+
